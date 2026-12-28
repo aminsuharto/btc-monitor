@@ -276,8 +276,14 @@
       line-height: 1.25;
     }
 
+    #rangeLabel {
+      font-size: clamp(0.95rem, 1.3vw, 1.2rem);
+      line-height: 1.25;
+    }
+
+    #rangeLabel strong,
     .candle-meta strong {
-      color: var(--text);
+      color: #ffffff;
       font-weight: 700;
     }
 
@@ -298,7 +304,7 @@
     }
 
     .candle-pct {
-      font-size: clamp(1.35rem, 2.2vw, 2rem);
+      font-size: clamp(1rem, 1.45vw, 1.28rem);
       font-weight: 800;
       letter-spacing: -0.3px;
       line-height: 1;
@@ -553,7 +559,8 @@
         border-radius: 7px;
       }
 
-      .candle-meta {
+      .candle-meta,
+      #rangeLabel {
         font-size: 0.74rem;
         line-height: 1.2;
       }
@@ -569,7 +576,7 @@
       }
 
       .candle-pct {
-        font-size: 1rem;
+        font-size: 0.84rem;
       }
 
       canvas#candleChart {
@@ -820,6 +827,16 @@
       Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
     const fmtTime = (ms) =>
       new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    const fmtAxisTime = (ms) => {
+      const d = new Date(ms);
+      const hhmm = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      if (currentInterval === "1h") {
+        const day = String(d.getDate()).padStart(2, "0");
+        const mon = String(d.getMonth() + 1).padStart(2, "0");
+        return `${day}/${mon} ${hhmm}`;
+      }
+      return hhmm;
+    };
 
     function candleChangePct(k) {
       if (!k || !k.o) return 0;
@@ -851,7 +868,7 @@
       const downPrice = k.o * 0.98;
 
       candleMeta.innerHTML =
-        `${modeLabel} <strong>${fmtTime(k.t)}</strong> · O $${fmtPrice(k.o)} · C $${fmtPrice(k.c)}`;
+        `${modeLabel} <strong>${fmtTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
       targetUp.textContent = `+2%: $${fmtPrice(upPrice)}`;
       targetDown.textContent = `-2%: $${fmtPrice(downPrice)}`;
       candlePct.textContent = `${isUp ? "+" : ""}${pct.toFixed(2)}%`;
@@ -1052,9 +1069,11 @@
 
       const axisW = Math.min(RIGHT_AXIS_W, Math.max(82, w * 0.17));
       const padX = 8;
-      const padY = 18;
+      const padTop = 18;
+      const padBottom = h < 220 ? 22 : 26;
       const plotW = Math.max(40, w - padX - axisW - 6);
-      const plotH = Math.max(40, h - padY * 2);
+      const plotH = Math.max(40, h - padTop - padBottom);
+      const padY = padTop;
 
       const lows = candles.map((k) => k.l);
       const highs = candles.map((k) => k.h);
@@ -1063,7 +1082,8 @@
       const span = Math.max(maxP - minP, 1e-9);
       lastRange = { minP, maxP };
 
-      rangeLabel.textContent = `L $${fmtPrice(minP)} · H $${fmtPrice(maxP)}`;
+      rangeLabel.innerHTML =
+        `H <strong>$${fmtPrice(maxP)}</strong> · L <strong>$${fmtPrice(minP)}</strong>`;
 
       const step = plotW / candles.length;
       const bodyW = Math.max(2, Math.min(24, step * 0.68));
@@ -1081,22 +1101,66 @@
         const price = maxP - ratio * span;
         const y = padY + ratio * plotH;
 
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.strokeStyle = "rgba(156, 163, 175, 0.45)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(padX, y);
         ctx.lineTo(padX + plotW + axisW, y);
         ctx.stroke();
 
-        ctx.fillStyle = "#cbd5e1";
+        ctx.fillStyle = "#9ca3af";
         ctx.fillText(fmtPrice(price), padX + plotW + 8, y);
       }
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      const timeFontSize = h < 220 ? 10 : 12;
+      ctx.font = `600 ${timeFontSize}px system-ui, -apple-system, sans-serif`;
+      const minLabelGap = currentInterval === "1h" ? 96 : 64;
+      const maxTimeTicks = Math.max(2, Math.floor(plotW / minLabelGap));
+      const timeStep = Math.max(1, Math.ceil((candles.length - 1) / (maxTimeTicks - 1)));
+      const tickIndices = [];
+      for (let i = 0; i < candles.length; i += timeStep) {
+        tickIndices.push(i);
+      }
+      if (tickIndices[tickIndices.length - 1] !== candles.length - 1) {
+        const lastTick = tickIndices[tickIndices.length - 1];
+        const distPx = (candles.length - 1 - lastTick) * step;
+        if (distPx >= minLabelGap * 0.7) {
+          tickIndices.push(candles.length - 1);
+        }
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const timeY = padY + plotH + padBottom / 2 + 1;
+
+      tickIndices.forEach((i) => {
+        const x = padX + i * step + step / 2;
+
+        ctx.strokeStyle = "rgba(156, 163, 175, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, padY);
+        ctx.lineTo(x, padY + plotH);
+        ctx.stroke();
+
+        const label = fmtAxisTime(candles[i].t);
+        const halfW = ctx.measureText(label).width / 2;
+        const labelX = Math.min(padX + plotW - halfW, Math.max(padX + halfW, x));
+
+        ctx.fillStyle = "#9ca3af";
+        ctx.fillText(label, labelX, timeY);
+      });
+
+      ctx.strokeStyle = "#9ca3af";
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padX + plotW + 2, padY);
       ctx.lineTo(padX + plotW + 2, padY + plotH);
+      ctx.moveTo(padX, padY + plotH);
+      ctx.lineTo(padX + plotW + 2, padY + plotH);
       ctx.stroke();
+
+      ctx.textAlign = "left";
 
       drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf);
 
