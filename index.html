@@ -78,10 +78,146 @@
       flex-wrap: wrap;
     }
 
+    .chart-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
     .chart-title {
       font-size: clamp(1rem, 1.4vw, 1.25rem);
       font-weight: 600;
     }
+
+    .levels-btn {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.4);
+      padding: 5px 11px;
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+    }
+    .levels-btn:hover,
+    .levels-btn[aria-expanded="true"] {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.72);
+    }
+
+    .levels-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.6);
+    }
+    .levels-modal[hidden] {
+      display: none;
+    }
+
+    .levels-card {
+      width: min(360px, 100%);
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    .levels-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .levels-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    .levels-close {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .levels-close:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .levels-list {
+      list-style: none;
+      margin: 0;
+      padding: 8px 12px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .levels-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+      font-size: 0.92rem;
+    }
+
+    .levels-item.in-range {
+      border-color: rgba(245, 158, 11, 0.65);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .levels-price {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .levels-k {
+      color: #fbbf24;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .levels-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #0b101a;
+      background: #fbbf24;
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .levels-diff {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .levels-diff.up { color: var(--up); }
+    .levels-diff.down { color: var(--down); }
 
     .tf-group {
       display: flex;
@@ -318,11 +454,25 @@
         flex-wrap: nowrap;
       }
 
+      .chart-title-group {
+        gap: 6px;
+      }
+
       .chart-title {
         font-size: 0.9rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      .levels-btn {
+        padding: 3px 8px;
+        font-size: 0.74rem;
+        flex-shrink: 0;
+      }
+
+      .levels-card {
+        max-height: 92dvh;
       }
 
       .tf-group {
@@ -462,11 +612,21 @@
   <main class="screen">
     <section class="chart-box">
       <div class="chart-head">
-        <span id="chartTitle" class="chart-title">Candlestick 6 Jam (5m)</span>
+        <div class="chart-title-group">
+          <span id="chartTitle" class="chart-title">6 Jam</span>
+          <button
+            type="button"
+            id="levelsBtn"
+            class="tf-btn levels-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="levelsModal"
+          >Level</button>
+        </div>
         <div class="tf-group" role="group" aria-label="Pilih interval candlestick">
-          <button type="button" class="tf-btn active" data-interval="5m" data-limit="72" data-label="Candlestick 6 Jam (5m)">5m</button>
-          <button type="button" class="tf-btn" data-interval="15m" data-limit="48" data-label="Candlestick 12 Jam (15m)">15m</button>
-          <button type="button" class="tf-btn" data-interval="1h" data-limit="48" data-label="Candlestick 2 Hari (1h)">1h</button>
+          <button type="button" class="tf-btn active" data-interval="5m" data-limit="72" data-label="6 Jam">5m</button>
+          <button type="button" class="tf-btn" data-interval="15m" data-limit="48" data-label="12 Jam">15m</button>
+          <button type="button" class="tf-btn" data-interval="1h" data-limit="48" data-label="2 Hari">1h</button>
         </div>
       </div>
 
@@ -530,6 +690,16 @@
     </aside>
   </main>
 
+  <div id="levelsModal" class="levels-modal" role="dialog" aria-modal="true" aria-labelledby="levelsTitle" hidden>
+    <div class="levels-card">
+      <div class="levels-head">
+        <h2 id="levelsTitle">Garis Tren (USDT)</h2>
+        <button type="button" id="levelsClose" class="levels-close" aria-label="Tutup">&times;</button>
+      </div>
+      <ul id="levelsList" class="levels-list"></ul>
+    </div>
+  </div>
+
   <script>
     const elPrice = document.getElementById("price");
     const elChange = document.getElementById("change");
@@ -550,8 +720,13 @@
     const targetUp = document.getElementById("targetUp");
     const targetDown = document.getElementById("targetDown");
     const candlePct = document.getElementById("candlePct");
-    const tfButtons = document.querySelectorAll(".tf-btn");
+    const tfButtons = document.querySelectorAll(".tf-btn[data-interval]");
+    const levelsBtn = document.getElementById("levelsBtn");
+    const levelsModal = document.getElementById("levelsModal");
+    const levelsClose = document.getElementById("levelsClose");
+    const levelsList = document.getElementById("levelsList");
 
+    const TREND_LEVELS = [38000, 48000, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
     const RENDER_THROTTLE_MS = 750;
     const RIGHT_AXIS_W = 104;
 
@@ -564,6 +739,8 @@
     let lastDrawTime = 0;
     let drawPending = false;
     let chartGeometry = null;
+    let lastTickerPrice = null;
+    let lastRange = null;
 
     const fmtPrice = (n) =>
       Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -612,6 +789,7 @@
     function renderTicker(last, pct, high, low, vol) {
       const pctNum = Number(pct);
       const isUp = pctNum >= 0;
+      lastTickerPrice = Number(last);
 
       elPrice.textContent = "$" + fmtPrice(last);
       elChange.textContent = `${isUp ? "+" : ""}${pctNum.toFixed(2)}% (24j)`;
@@ -621,6 +799,35 @@
       elLow.textContent = "$" + fmtPrice(low);
       elVol.textContent = fmtVol(vol);
       elUpdated.textContent = "Update: " + new Date().toLocaleTimeString("id-ID");
+
+      if (!levelsModal.hidden) renderLevelsList();
+    }
+
+    function renderLevelsList() {
+      levelsList.innerHTML = [...TREND_LEVELS]
+        .reverse()
+        .map((level) => {
+          const inRange =
+            lastRange && level >= lastRange.minP && level <= lastRange.maxP;
+          let diffHtml = `<span class="levels-diff">--</span>`;
+          if (lastTickerPrice && Number.isFinite(lastTickerPrice)) {
+            const diff = ((level - lastTickerPrice) / lastTickerPrice) * 100;
+            const cls = diff >= 0 ? "up" : "down";
+            diffHtml = `<span class="levels-diff ${cls}">${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%</span>`;
+          }
+          const badge = inRange ? `<span class="levels-badge">di grafik</span>` : "";
+          return `<li class="levels-item${inRange ? " in-range" : ""}">
+            <span class="levels-price">$${level.toLocaleString("en-US")} <span class="levels-k">${level / 1000}k</span>${badge}</span>
+            ${diffHtml}
+          </li>`;
+        })
+        .join("");
+    }
+
+    function setLevelsOpen(open) {
+      levelsModal.hidden = !open;
+      levelsBtn.setAttribute("aria-expanded", String(open));
+      if (open) renderLevelsList();
     }
 
     const REST_BASES = ["https://data-api.binance.vision", "https://api.binance.com"];
@@ -698,6 +905,42 @@
       }
     }
 
+    function drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf) {
+      TREND_LEVELS.forEach((level) => {
+        if (level < minP || level > maxP) return;
+        const y = yOf(level);
+        if (y < padY || y > padY + plotH) return;
+
+        ctx.save();
+        ctx.setLineDash([8, 5]);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.78)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(padX, y);
+        ctx.lineTo(padX + plotW, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const label = `${level / 1000}k`;
+        ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+        const tw = ctx.measureText(label).width + 10;
+        const bx = padX + 4;
+        const by = y - 9;
+
+        ctx.fillStyle = "rgba(11, 16, 26, 0.92)";
+        ctx.fillRect(bx, by, tw, 18);
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, tw, 18);
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, bx + 5, y);
+        ctx.restore();
+      });
+    }
+
     function drawTargetLine(price, label, color, padX, plotW, axisW, padY, plotH, minP, maxP, yOf) {
       if (price < minP || price > maxP) return;
       const y = yOf(price);
@@ -747,6 +990,7 @@
       const minP = Math.min(...lows);
       const maxP = Math.max(...highs);
       const span = Math.max(maxP - minP, 1e-9);
+      lastRange = { minP, maxP };
 
       rangeLabel.textContent = `L $${fmtPrice(minP)} · H $${fmtPrice(maxP)}`;
 
@@ -782,6 +1026,8 @@
       ctx.moveTo(padX + plotW + 2, padY);
       ctx.lineTo(padX + plotW + 2, padY + plotH);
       ctx.stroke();
+
+      drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf);
 
       candles.forEach((k, i) => {
         const xCenter = padX + i * step + step / 2;
@@ -860,6 +1106,7 @@
       }
 
       updateInspectBar(hoverIndex);
+      if (!levelsModal.hidden) renderLevelsList();
     }
 
     function pickCandleAtPointer(clientX) {
@@ -967,6 +1214,15 @@
         loadCandles(currentInterval, currentLimit);
         connectKlineWS(currentInterval, currentLimit);
       });
+    });
+
+    levelsBtn.addEventListener("click", () => setLevelsOpen(levelsModal.hidden));
+    levelsClose.addEventListener("click", () => setLevelsOpen(false));
+    levelsModal.addEventListener("click", (e) => {
+      if (e.target === levelsModal) setLevelsOpen(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !levelsModal.hidden) setLevelsOpen(false);
     });
 
     fsBtn.addEventListener("click", () => {
