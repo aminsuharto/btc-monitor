@@ -435,6 +435,56 @@
     }
     .fs-btn:hover { background: rgba(255, 255, 255, 0.08); }
 
+    .action-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .exit-btn {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.38);
+    }
+    .exit-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+
+    .exit-x-btn {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.38);
+      padding: 6px 11px;
+      font-size: clamp(0.95rem, 1.2vw, 1.12rem);
+      line-height: 1;
+    }
+    .exit-x-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+
+    .exit-toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, calc(var(--sb) + 14px));
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: min(92vw, 420px);
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(14, 21, 34, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+    .exit-toast[hidden] {
+      display: none;
+    }
+
     @media (orientation: landscape) and (max-height: 540px) {
       .screen {
         grid-template-columns: minmax(0, 1fr) clamp(220px, 28vw, 310px);
@@ -599,6 +649,15 @@
         font-size: 0.78rem;
         border-radius: 7px;
       }
+
+      .action-btns {
+        gap: 6px;
+      }
+
+      .exit-x-btn {
+        padding: 3px 9px;
+        font-size: 0.92rem;
+      }
     }
 
     @media (orientation: landscape) and (max-height: 360px) {
@@ -627,6 +686,7 @@
           <button type="button" class="tf-btn active" data-interval="5m" data-limit="72" data-label="6 Jam">5m</button>
           <button type="button" class="tf-btn" data-interval="15m" data-limit="48" data-label="12 Jam">15m</button>
           <button type="button" class="tf-btn" data-interval="1h" data-limit="48" data-label="2 Hari">1h</button>
+          <button type="button" id="exitChartBtn" class="tf-btn exit-x-btn" aria-label="Keluar" title="Keluar">&times;</button>
         </div>
       </div>
 
@@ -685,7 +745,10 @@
 
       <div class="actions">
         <div id="updated" class="time">Update: --</div>
-        <button id="fsBtn" class="fs-btn" type="button">Fullscreen</button>
+        <div class="action-btns">
+          <button id="fsBtn" class="fs-btn" type="button">Fullscreen</button>
+          <button id="exitBtn" class="fs-btn exit-btn" type="button">Exit</button>
+        </div>
       </div>
     </aside>
   </main>
@@ -700,6 +763,8 @@
     </div>
   </div>
 
+  <div id="exitToast" class="exit-toast" role="status" aria-live="polite" hidden></div>
+
   <script>
     const elPrice = document.getElementById("price");
     const elChange = document.getElementById("change");
@@ -710,6 +775,9 @@
     const elDot = document.getElementById("dot");
     const elStatus = document.getElementById("statusText");
     const fsBtn = document.getElementById("fsBtn");
+    const exitBtn = document.getElementById("exitBtn");
+    const exitChartBtn = document.getElementById("exitChartBtn");
+    const exitToast = document.getElementById("exitToast");
 
     const canvas = document.getElementById("candleChart");
     const ctx = canvas.getContext("2d");
@@ -1224,15 +1292,64 @@
       if (e.key === "Escape" && !levelsModal.hidden) setLevelsOpen(false);
     });
 
+    let exitToastTimer = null;
+
+    function showExitToast(message) {
+      exitToast.textContent = message;
+      exitToast.hidden = false;
+      if (exitToastTimer) clearTimeout(exitToastTimer);
+      exitToastTimer = setTimeout(() => {
+        exitToast.hidden = true;
+      }, 3200);
+    }
+
+    function hideExitToast() {
+      if (exitToastTimer) {
+        clearTimeout(exitToastTimer);
+        exitToastTimer = null;
+      }
+      exitToast.hidden = true;
+    }
+
+    async function handleExit() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        try {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        } catch (_) {}
+        return;
+      }
+
+      try {
+        window.close();
+      } catch (_) {}
+
+      setTimeout(() => {
+        if (!window.closed) {
+          showExitToast("Gunakan tombol Back untuk keluar.");
+        }
+      }, 150);
+    }
+
     fsBtn.addEventListener("click", () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.();
+      hideExitToast();
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        const req = document.documentElement.requestFullscreen?.();
+        if (req && typeof req.catch === "function") req.catch(() => {});
       } else {
-        document.exitFullscreen?.();
+        const ex = document.exitFullscreen?.();
+        if (ex && typeof ex.catch === "function") ex.catch(() => {});
       }
     });
 
+    exitBtn.addEventListener("click", handleExit);
+    exitChartBtn.addEventListener("click", handleExit);
+
     document.addEventListener("fullscreenchange", () => {
+      if (document.fullscreenElement) hideExitToast();
       fsBtn.textContent = document.fullscreenElement ? "Keluar Fullscreen" : "Fullscreen";
       setTimeout(resizeCanvas, 80);
     });
