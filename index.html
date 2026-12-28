@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b101a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>BTC/USDT Monitor</title>
+  <style>
+    :root {
+      --bg: #0b101a;
+      --panel: #0e1522;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --up: #22c55e;
+      --down: #ef4444;
+      --active-bg: rgba(255, 255, 255, 0.16);
+      --st: env(safe-area-inset-top, 0px);
+      --sr: env(safe-area-inset-right, 0px);
+      --sb: env(safe-area-inset-bottom, 0px);
+      --sl: env(safe-area-inset-left, 0px);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .screen {
+      width: 100vw;
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(290px, 31vw, 450px);
+      padding: var(--st) var(--sr) var(--sb) var(--sl);
+    }
+
+    @media (max-width: 759px) {
+      html, body { overflow: auto; }
+      .screen {
+        height: auto;
+        min-height: 100dvh;
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(54dvh, 1fr) auto;
+      }
+    }
+
+    .chart-box {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: clamp(12px, 1.8vw, 22px);
+      border-right: 1px solid var(--border);
+    }
+
+    @media (max-width: 759px) {
+      .chart-box {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 14px;
+      }
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chart-title {
+      font-size: clamp(1rem, 1.4vw, 1.25rem);
+      font-weight: 600;
+    }
+
+    .tf-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tf-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: clamp(0.86rem, 1.1vw, 1rem);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tf-btn.active {
+      background: var(--active-bg);
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .range-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: clamp(0.84rem, 1.08vw, 1rem);
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+
+    .candle-inspect {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+
+    .candle-meta {
+      font-size: clamp(0.95rem, 1.3vw, 1.2rem);
+      line-height: 1.25;
+    }
+
+    .candle-meta strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .candle-metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .ref-tag {
+      font-size: clamp(0.92rem, 1.25vw, 1.18rem);
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid currentColor;
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    .candle-pct {
+      font-size: clamp(1.35rem, 2.2vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1;
+    }
+
+    canvas#candleChart {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 220px;
+      display: block;
+      background: rgba(0, 0, 0, 0.28);
+      touch-action: none;
+    }
+
+    .side-panel {
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      padding: clamp(16px, 2.3vw, 30px);
+      min-width: 0;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pair {
+      font-size: clamp(1.15rem, 1.6vw, 1.5rem);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .status {
+      font-size: clamp(0.88rem, 1.1vw, 1.02rem);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #6b7280;
+    }
+    .dot.live { background: var(--up); }
+
+    .price {
+      font-size: clamp(2.4rem, 5vw, 4.3rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.6px;
+      line-height: 1.05;
+      word-break: break-word;
+    }
+
+    .change {
+      margin-top: 10px;
+      font-size: clamp(1.1rem, 1.8vw, 1.55rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    .grid {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .label {
+      font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+      color: var(--muted);
+    }
+
+    .val {
+      font-size: clamp(1.1rem, 1.65vw, 1.5rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .user-avatar-box {
+      margin-top: 22px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .user-avatar {
+      width: clamp(72px, 10vw, 120px);
+      height: clamp(72px, 10vw, 120px);
+      object-fit: contain;
+      display: block;
+    }
+
+    .actions {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .time {
+      font-size: clamp(0.84rem, 1.1vw, 1rem);
+      color: var(--muted);
+    }
+
+    .fs-btn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: clamp(0.9rem, 1.15vw, 1.05rem);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .fs-btn:hover { background: rgba(255, 255, 255, 0.08); }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <section class="chart-box">
+      <div class="chart-head">
+        <span id="chartTitle" class="chart-title">Candlestick 6 Jam (5m)</span>
+        <div class="tf-group" role="group" aria-label="Pilih interval candlestick">
+          <button type="button" class="tf-btn active" data-interval="5m" data-limit="72" data-label="Candlestick 6 Jam (5m)">5m</button>
+          <button type="button" class="tf-btn" data-interval="15m" data-limit="24" data-label="Candlestick 6 Jam (15m)">15m</button>
+          <button type="button" class="tf-btn" data-interval="1h" data-limit="24" data-label="Candlestick Hourly (1h · 24j)">1h</button>
+        </div>
+      </div>
+
+      <div class="range-row">
+        <span id="tfInfo">Interval: 5m (72 candle)</span>
+        <span id="rangeLabel">--</span>
+      </div>
+
+      <div class="candle-inspect">
+        <span id="candleMeta" class="candle-meta">Sentuh/geser candle untuk detail</span>
+        <div class="candle-metrics">
+          <span id="targetUp" class="ref-tag up">+2%: --</span>
+          <span id="targetDown" class="ref-tag down">-2%: --</span>
+          <span id="candlePct" class="candle-pct up">--</span>
+        </div>
+      </div>
+
+      <canvas id="candleChart"></canvas>
+    </section>
+
+    <aside class="side-panel">
+      <div>
+        <div class="top">
+          <div class="pair">BTC / USDT</div>
+          <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
+        </div>
+
+        <div id="price" class="price">--</div>
+        <div id="change" class="change">--</div>
+
+        <div class="grid">
+          <div class="stat-row">
+            <span class="label">24h High</span>
+            <span id="high" class="val">--</span>
+          </div>
+          <div class="stat-row">
+            <span class="label">24h Low</span>
+            <span id="low" class="val">--</span>
+          </div>
+          <div class="stat-row">
+            <span class="label">Vol (BTC)</span>
+            <span id="vol" class="val">--</span>
+          </div>
+        </div>
+
+        <div id="userAvatarBox" class="user-avatar-box">
+          <img
+            id="userAvatar"
+            class="user-avatar"
+            src="./icons/user.png"
+            alt="User"
+            onerror="document.getElementById('userAvatarBox').style.display='none'"
+          />
+        </div>
+      </div>
+
+      <div class="actions">
+        <div id="updated" class="time">Update: --</div>
+        <button id="fsBtn" class="fs-btn" type="button">Fullscreen</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const elPrice = document.getElementById("price");
+    const elChange = document.getElementById("change");
+    const elHigh = document.getElementById("high");
+    const elLow = document.getElementById("low");
+    const elVol = document.getElementById("vol");
+    const elUpdated = document.getElementById("updated");
+    const elDot = document.getElementById("dot");
+    const elStatus = document.getElementById("statusText");
+    const fsBtn = document.getElementById("fsBtn");
+
+    const canvas = document.getElementById("candleChart");
+    const ctx = canvas.getContext("2d");
+    const chartTitle = document.getElementById("chartTitle");
+    const rangeLabel = document.getElementById("rangeLabel");
+    const tfInfo = document.getElementById("tfInfo");
+    const candleMeta = document.getElementById("candleMeta");
+    const targetUp = document.getElementById("targetUp");
+    const targetDown = document.getElementById("targetDown");
+    const candlePct = document.getElementById("candlePct");
+    const tfButtons = document.querySelectorAll(".tf-btn");
+
+    const RENDER_THROTTLE_MS = 750;
+    const RIGHT_AXIS_W = 104;
+
+    let currentInterval = "5m";
+    let currentLimit = 72;
+    let candles = [];
+    let hoverIndex = null;
+    let klineWS = null;
+    let reconnectTimer = null;
+    let lastDrawTime = 0;
+    let drawPending = false;
+    let chartGeometry = null;
+
+    const fmtPrice = (n) =>
+      Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtVol = (n) =>
+      Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const fmtTime = (ms) =>
+      new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+    function candleChangePct(k) {
+      if (!k || !k.o) return 0;
+      return ((k.c - k.o) / k.o) * 100;
+    }
+
+    function getActiveCandle() {
+      const targetIdx = hoverIndex !== null && hoverIndex >= 0 && hoverIndex < candles.length
+        ? hoverIndex
+        : candles.length - 1;
+      return targetIdx >= 0 ? { index: targetIdx, candle: candles[targetIdx] } : null;
+    }
+
+    function updateInspectBar(idx) {
+      const active = getActiveCandle();
+      if (!active) {
+        candleMeta.textContent = "Menunggu data candle...";
+        targetUp.textContent = "+2%: --";
+        targetDown.textContent = "-2%: --";
+        candlePct.textContent = "--";
+        return;
+      }
+
+      const { candle: k } = active;
+      const pct = candleChangePct(k);
+      const isUp = pct >= 0;
+      const modeLabel = idx !== null ? "Candle" : "Terakhir";
+      const upPrice = k.o * 1.02;
+      const downPrice = k.o * 0.98;
+
+      candleMeta.innerHTML =
+        `${modeLabel} <strong>${fmtTime(k.t)}</strong> · O $${fmtPrice(k.o)} · C $${fmtPrice(k.c)}`;
+      targetUp.textContent = `+2%: $${fmtPrice(upPrice)}`;
+      targetDown.textContent = `-2%: $${fmtPrice(downPrice)}`;
+      candlePct.textContent = `${isUp ? "+" : ""}${pct.toFixed(2)}%`;
+      candlePct.className = "candle-pct " + (isUp ? "up" : "down");
+    }
+
+    function renderTicker(last, pct, high, low, vol) {
+      const pctNum = Number(pct);
+      const isUp = pctNum >= 0;
+
+      elPrice.textContent = "$" + fmtPrice(last);
+      elChange.textContent = `${isUp ? "+" : ""}${pctNum.toFixed(2)}% (24j)`;
+      elChange.className = "change " + (isUp ? "up" : "down");
+
+      elHigh.textContent = "$" + fmtPrice(high);
+      elLow.textContent = "$" + fmtPrice(low);
+      elVol.textContent = fmtVol(vol);
+      elUpdated.textContent = "Update: " + new Date().toLocaleTimeString("id-ID");
+    }
+
+    async function loadInitialTicker() {
+      try {
+        const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT");
+        if (!res.ok) return;
+        const d = await res.json();
+        renderTicker(d.lastPrice, d.priceChangePercent, d.highPrice, d.lowPrice, d.volume);
+      } catch (_) {
+        elStatus.textContent = "Gagal memuat REST";
+      }
+    }
+
+    function connectTickerWS() {
+      const ws = new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@ticker");
+
+      ws.onopen = () => {
+        elDot.classList.add("live");
+        elStatus.textContent = "Live";
+      };
+
+      ws.onmessage = (event) => {
+        const d = JSON.parse(event.data);
+        renderTicker(d.c, d.P, d.h, d.l, d.v);
+      };
+
+      ws.onclose = () => {
+        elDot.classList.remove("live");
+        elStatus.textContent = "Reconnecting...";
+        setTimeout(connectTickerWS, 3000);
+      };
+
+      ws.onerror = () => ws.close();
+    }
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawCandles();
+    }
+
+    function scheduleDraw() {
+      const now = Date.now();
+      const elapsed = now - lastDrawTime;
+      if (elapsed >= RENDER_THROTTLE_MS) {
+        lastDrawTime = now;
+        drawCandles();
+      } else if (!drawPending) {
+        drawPending = true;
+        setTimeout(() => {
+          drawPending = false;
+          lastDrawTime = Date.now();
+          drawCandles();
+        }, RENDER_THROTTLE_MS - elapsed);
+      }
+    }
+
+    function drawTargetLine(price, label, color, padX, plotW, axisW, padY, plotH, minP, maxP, yOf) {
+      if (price < minP || price > maxP) return;
+      const y = yOf(price);
+      if (y < padY || y > padY + plotH) return;
+
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(padX + plotW, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "rgba(11, 16, 26, 0.92)";
+      ctx.fillRect(padX + plotW + 3, y - 10, axisW - 4, 20);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(padX + plotW + 3, y - 10, axisW - 4, 20);
+
+      ctx.fillStyle = color;
+      ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, padX + plotW + 7, y);
+      ctx.restore();
+    }
+
+    function drawCandles() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+      if (!candles.length) {
+        chartGeometry = null;
+        return;
+      }
+
+      const axisW = Math.min(RIGHT_AXIS_W, Math.max(82, w * 0.17));
+      const padX = 8;
+      const padY = 18;
+      const plotW = Math.max(40, w - padX - axisW - 6);
+      const plotH = Math.max(40, h - padY * 2);
+
+      const lows = candles.map((k) => k.l);
+      const highs = candles.map((k) => k.h);
+      const minP = Math.min(...lows);
+      const maxP = Math.max(...highs);
+      const span = Math.max(maxP - minP, 1e-9);
+
+      rangeLabel.textContent = `L $${fmtPrice(minP)} · H $${fmtPrice(maxP)}`;
+
+      const step = plotW / candles.length;
+      const bodyW = Math.max(2, Math.min(24, step * 0.68));
+      const yOf = (price) => padY + (1 - (price - minP) / span) * plotH;
+
+      chartGeometry = { padX, padY, plotW, plotH, step, axisW, w, h, yOf };
+
+      const ticks = 5;
+      ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      for (let t = 0; t <= ticks; t++) {
+        const ratio = t / ticks;
+        const price = maxP - ratio * span;
+        const y = padY + ratio * plotH;
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, y);
+        ctx.lineTo(padX + plotW + axisW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText(fmtPrice(price), padX + plotW + 8, y);
+      }
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(padX + plotW + 2, padY);
+      ctx.lineTo(padX + plotW + 2, padY + plotH);
+      ctx.stroke();
+
+      candles.forEach((k, i) => {
+        const xCenter = padX + i * step + step / 2;
+        const isUp = k.c >= k.o;
+        const color = isUp ? "#22c55e" : "#ef4444";
+        const isHovered = i === hoverIndex;
+
+        if (isHovered) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+          ctx.fillRect(padX + i * step, padY, step, plotH);
+        }
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1.2, Math.min(2.6, step * 0.14));
+        ctx.beginPath();
+        ctx.moveTo(xCenter, yOf(k.h));
+        ctx.lineTo(xCenter, yOf(k.l));
+        ctx.stroke();
+
+        const yOpen = yOf(k.o);
+        const yClose = yOf(k.c);
+        const top = Math.min(yOpen, yClose);
+        const bodyH = Math.max(2, Math.abs(yClose - yOpen));
+
+        ctx.fillStyle = color;
+        ctx.fillRect(xCenter - bodyW / 2, top, bodyW, bodyH);
+      });
+
+      const active = getActiveCandle();
+      if (active) {
+        const openPrice = active.candle.o;
+        drawTargetLine(openPrice * 1.02, "+2%", "#22c55e", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
+        drawTargetLine(openPrice * 0.98, "-2%", "#ef4444", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
+      }
+
+      const last = candles[candles.length - 1];
+      const lastY = yOf(last.c);
+      const lastUp = last.c >= last.o;
+      const badgeColor = lastUp ? "#16a34a" : "#dc2626";
+
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = badgeColor;
+      ctx.beginPath();
+      ctx.moveTo(padX, lastY);
+      ctx.lineTo(padX + plotW, lastY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = badgeColor;
+      ctx.fillRect(padX + plotW + 3, lastY - 12, axisW - 4, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+      ctx.fillText(fmtPrice(last.c), padX + plotW + 8, lastY);
+
+      if (hoverIndex !== null && candles[hoverIndex]) {
+        const hk = candles[hoverIndex];
+        const hpct = candleChangePct(hk);
+        const hUp = hpct >= 0;
+        const hx = padX + hoverIndex * step + step / 2;
+        const hy = Math.max(padY + 18, yOf(hk.h) - 18);
+        const text = `${hUp ? "+" : ""}${hpct.toFixed(2)}%`;
+
+        ctx.font = "800 15px system-ui, -apple-system, sans-serif";
+        const tw = ctx.measureText(text).width + 14;
+        const bx = Math.min(padX + plotW - tw, Math.max(padX, hx - tw / 2));
+
+        ctx.fillStyle = "rgba(11, 16, 26, 0.94)";
+        ctx.fillRect(bx, hy - 13, tw, 26);
+        ctx.strokeStyle = hUp ? "#22c55e" : "#ef4444";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, hy - 13, tw, 26);
+
+        ctx.fillStyle = hUp ? "#22c55e" : "#ef4444";
+        ctx.textAlign = "left";
+        ctx.fillText(text, bx + 7, hy);
+      }
+
+      updateInspectBar(hoverIndex);
+    }
+
+    function pickCandleAtPointer(clientX) {
+      if (!chartGeometry || !candles.length) return null;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const { padX, plotW, step } = chartGeometry;
+      if (x < padX || x > padX + plotW) return null;
+      const idx = Math.floor((x - padX) / step);
+      return Math.max(0, Math.min(candles.length - 1, idx));
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      hoverIndex = pickCandleAtPointer(e.clientX);
+      drawCandles();
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      hoverIndex = pickCandleAtPointer(e.clientX);
+      drawCandles();
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      hoverIndex = null;
+      drawCandles();
+    });
+
+    async function loadCandles(interval, limit) {
+      try {
+        const url = `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const rows = await res.json();
+        candles = rows.map((r) => ({
+          t: r[0],
+          o: Number(r[1]),
+          h: Number(r[2]),
+          l: Number(r[3]),
+          c: Number(r[4])
+        }));
+        hoverIndex = null;
+        drawCandles();
+      } catch (_) {}
+    }
+
+    function connectKlineWS(interval, limit) {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (klineWS) {
+        klineWS.onclose = null;
+        klineWS.onerror = null;
+        klineWS.close();
+        klineWS = null;
+      }
+
+      const ws = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${interval}`);
+      klineWS = ws;
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        const k = msg.k;
+        if (!k || k.i !== currentInterval) return;
+
+        const item = {
+          t: k.t,
+          o: Number(k.o),
+          h: Number(k.h),
+          l: Number(k.l),
+          c: Number(k.c)
+        };
+
+        const lastIdx = candles.length - 1;
+        if (lastIdx >= 0 && candles[lastIdx].t === item.t) {
+          candles[lastIdx] = item;
+        } else {
+          candles.push(item);
+          if (candles.length > limit) candles.shift();
+        }
+        scheduleDraw();
+      };
+
+      ws.onclose = () => {
+        if (klineWS !== ws) return;
+        reconnectTimer = setTimeout(() => connectKlineWS(currentInterval, currentLimit), 3000);
+      };
+
+      ws.onerror = () => ws.close();
+    }
+
+    tfButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextInterval = btn.dataset.interval;
+        const nextLimit = Number(btn.dataset.limit);
+        if (nextInterval === currentInterval) return;
+
+        tfButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        currentInterval = nextInterval;
+        currentLimit = nextLimit;
+        chartTitle.textContent = btn.dataset.label;
+        tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
+
+        loadCandles(currentInterval, currentLimit);
+        connectKlineWS(currentInterval, currentLimit);
+      });
+    });
+
+    fsBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      fsBtn.textContent = document.fullscreenElement ? "Keluar Fullscreen" : "Fullscreen";
+      setTimeout(resizeCanvas, 80);
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    loadInitialTicker();
+    connectTickerWS();
+    loadCandles(currentInterval, currentLimit).then(resizeCanvas);
+    connectKlineWS(currentInterval, currentLimit);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
