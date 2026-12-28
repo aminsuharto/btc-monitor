@@ -91,15 +91,15 @@
     }
 
     .levels-btn {
-      color: #fbbf24;
-      border-color: rgba(245, 158, 11, 0.4);
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.45);
       padding: 5px 11px;
       font-size: clamp(0.8rem, 1vw, 0.92rem);
     }
     .levels-btn:hover,
     .levels-btn[aria-expanded="true"] {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.72);
+      background: rgba(59, 130, 246, 0.18);
+      border-color: rgba(59, 130, 246, 0.8);
     }
 
     .levels-modal {
@@ -122,7 +122,7 @@
       display: flex;
       flex-direction: column;
       background: var(--panel);
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      border: 1px solid rgba(59, 130, 246, 0.4);
       border-radius: 14px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
       overflow: hidden;
@@ -141,7 +141,7 @@
       margin: 0;
       font-size: 1rem;
       font-weight: 700;
-      color: #fbbf24;
+      color: #60a5fa;
     }
 
     .levels-close {
@@ -184,8 +184,8 @@
     }
 
     .levels-item.in-range {
-      border-color: rgba(245, 158, 11, 0.65);
-      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(59, 130, 246, 0.75);
+      background: rgba(59, 130, 246, 0.14);
     }
 
     .levels-price {
@@ -197,7 +197,7 @@
     }
 
     .levels-k {
-      color: #fbbf24;
+      color: #60a5fa;
       font-size: 0.82rem;
       font-weight: 700;
     }
@@ -206,7 +206,7 @@
       font-size: 0.68rem;
       font-weight: 700;
       color: #0b101a;
-      background: #fbbf24;
+      background: #60a5fa;
       border-radius: 4px;
       padding: 1px 5px;
     }
@@ -912,14 +912,13 @@
         if (y < padY || y > padY + plotH) return;
 
         ctx.save();
-        ctx.setLineDash([8, 5]);
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.78)";
-        ctx.lineWidth = 1.4;
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "#3b82f6";
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(padX, y);
         ctx.lineTo(padX + plotW, y);
         ctx.stroke();
-        ctx.setLineDash([]);
 
         const label = `${level / 1000}k`;
         ctx.font = "700 11px system-ui, -apple-system, sans-serif";
@@ -929,11 +928,11 @@
 
         ctx.fillStyle = "rgba(11, 16, 26, 0.92)";
         ctx.fillRect(bx, by, tw, 18);
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#3b82f6";
+        ctx.lineWidth = 1.2;
         ctx.strokeRect(bx, by, tw, 18);
 
-        ctx.fillStyle = "#fbbf24";
+        ctx.fillStyle = "#60a5fa";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillText(label, bx + 5, y);
