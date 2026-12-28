@@ -464,19 +464,36 @@
       elUpdated.textContent = "Update: " + new Date().toLocaleTimeString("id-ID");
     }
 
+    const REST_BASES = ["https://data-api.binance.vision", "https://api.binance.com"];
+    const WS_BASE = "wss://data-stream.binance.vision/ws";
+
+    async function fetchBinanceJson(path) {
+      let lastErr;
+      for (const base of REST_BASES) {
+        try {
+          const res = await fetch(base + path);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("REST unavailable");
+    }
+
     async function loadInitialTicker() {
       try {
-        const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT");
-        if (!res.ok) return;
-        const d = await res.json();
+        const d = await fetchBinanceJson("/api/v3/ticker/24hr?symbol=BTCUSDT");
         renderTicker(d.lastPrice, d.priceChangePercent, d.highPrice, d.lowPrice, d.volume);
       } catch (_) {
-        elStatus.textContent = "Gagal memuat REST";
+        if (!elDot.classList.contains("live")) {
+          elStatus.textContent = "Gagal memuat REST";
+        }
       }
     }
 
     function connectTickerWS() {
-      const ws = new WebSocket("wss://stream.binance.com:9443/ws/btcusdt@ticker");
+      const ws = new WebSocket(`${WS_BASE}/btcusdt@ticker`);
 
       ws.onopen = () => {
         elDot.classList.add("live");
@@ -713,10 +730,9 @@
 
     async function loadCandles(interval, limit) {
       try {
-        const url = `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`;
-        const res = await fetch(url);
-        if (!res.ok) return;
-        const rows = await res.json();
+        const rows = await fetchBinanceJson(
+          `/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`
+        );
         candles = rows.map((r) => ({
           t: r[0],
           o: Number(r[1]),
@@ -741,7 +757,7 @@
         klineWS = null;
       }
 
-      const ws = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${interval}`);
+      const ws = new WebSocket(`${WS_BASE}/btcusdt@kline_${interval}`);
       klineWS = ws;
 
       ws.onmessage = (event) => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "btc-monitor-v1";
+const CACHE_NAME = "btc-monitor-v2";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -23,6 +23,26 @@ self.addEventListener("fetch", (event) => {
 
   // Jangan meng-cache API harga / WebSocket agar data tetap fresh
   if (url.origin !== self.location.origin) return;
+
+  const isPage =
+    event.request.mode === "navigate" ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith("/index.html");
+
+  if (isPage) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
