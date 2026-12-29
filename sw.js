@@ -1,4 +1,4 @@
-const CACHE_NAME = "btc-monitor-v12";
+const CACHE_NAME = "btc-monitor-v13";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {

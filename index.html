@@ -335,11 +335,23 @@
       content: "";
       position: absolute;
       inset: 0;
+      z-index: -2;
+      background: url("./icons/bg.jpg") center 20% / cover no-repeat;
+      opacity: 0.34;
+      pointer-events: none;
+    }
+
+    .side-panel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
       z-index: -1;
-      background: url("./icons/icon-512.png") center / contain no-repeat;
-      filter: invert(1) hue-rotate(180deg) contrast(1.08);
-      mix-blend-mode: screen;
-      opacity: 0.26;
+      background: linear-gradient(
+        180deg,
+        rgba(14, 21, 34, 0.52) 0%,
+        rgba(14, 21, 34, 0.28) 50%,
+        rgba(14, 21, 34, 0.68) 100%
+      );
       pointer-events: none;
     }
 
