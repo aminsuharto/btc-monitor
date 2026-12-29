@@ -367,6 +367,15 @@
       font-size: clamp(1.15rem, 1.6vw, 1.5rem);
       font-weight: 700;
       letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .brand-name {
+      color: #ffffff;
+      font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
     }
 
     .status {
@@ -611,6 +620,10 @@
         font-size: 0.98rem;
       }
 
+      .brand-name {
+        font-size: 0.8rem;
+      }
+
       .status {
         font-size: 0.76rem;
         gap: 5px;
@@ -719,6 +732,7 @@
       <div>
         <div class="top">
           <div class="pair">BTC / USDT</div>
+          <div class="brand-name">AminZ</div>
           <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
         </div>
 
