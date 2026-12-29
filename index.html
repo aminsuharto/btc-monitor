@@ -430,20 +430,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .user-avatar-box {
-      margin-top: 22px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .user-avatar {
-      width: clamp(72px, 10vw, 120px);
-      height: clamp(72px, 10vw, 120px);
-      object-fit: contain;
-      display: block;
-    }
-
     .actions {
       border-top: 1px solid var(--border);
       padding-top: 14px;
@@ -663,15 +649,6 @@
         font-size: 0.9rem;
       }
 
-      .user-avatar-box {
-        margin-top: 8px;
-      }
-
-      .user-avatar {
-        width: clamp(34px, 11dvh, 52px);
-        height: clamp(34px, 11dvh, 52px);
-      }
-
       .actions {
         padding-top: 8px;
         gap: 8px;
@@ -694,12 +671,6 @@
       .exit-x-btn {
         padding: 3px 9px;
         font-size: 0.92rem;
-      }
-    }
-
-    @media (orientation: landscape) and (max-height: 360px) {
-      .user-avatar-box {
-        display: none;
       }
     }
   </style>
@@ -767,16 +738,6 @@
             <span class="label">Vol (BTC)</span>
             <span id="vol" class="val">--</span>
           </div>
-        </div>
-
-        <div id="userAvatarBox" class="user-avatar-box">
-          <img
-            id="userAvatar"
-            class="user-avatar"
-            src="./icons/user.png"
-            alt="User"
-            onerror="document.getElementById('userAvatarBox').style.display='none'"
-          />
         </div>
       </div>
 
