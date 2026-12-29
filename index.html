@@ -320,13 +320,27 @@
     }
 
     .side-panel {
-      background: var(--panel);
+      position: relative;
+      isolation: isolate;
+      background-color: var(--panel);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 18px;
       padding: clamp(16px, 2.3vw, 30px);
       min-width: 0;
+    }
+
+    .side-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: url("./icons/icon-512.png") center / contain no-repeat;
+      filter: invert(1) hue-rotate(180deg) contrast(1.08);
+      mix-blend-mode: screen;
+      opacity: 0.26;
+      pointer-events: none;
     }
 
     .top {
