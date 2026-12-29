@@ -439,6 +439,18 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .pair-group {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .pair-btn {
+      text-align: center;
+      padding: 8px 10px;
+    }
+
     .actions {
       border-top: 1px solid var(--border);
       padding-top: 14px;
@@ -662,6 +674,16 @@
         font-size: 0.9rem;
       }
 
+      .pair-group {
+        margin-top: 10px;
+        gap: 6px;
+      }
+
+      .pair-btn {
+        padding: 4px 6px;
+        font-size: 0.78rem;
+      }
+
       .actions {
         padding-top: 8px;
         gap: 8px;
@@ -731,7 +753,7 @@
     <aside class="side-panel">
       <div>
         <div class="top">
-          <div class="pair">BTC / USDT</div>
+          <div id="pairLabel" class="pair">BTC / USDT</div>
           <div class="brand-name">©AminZ</div>
           <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
         </div>
@@ -749,9 +771,15 @@
             <span id="low" class="val">--</span>
           </div>
           <div class="stat-row">
-            <span class="label">Vol (BTC)</span>
+            <span id="volLabel" class="label">Vol (BTC)</span>
             <span id="vol" class="val">--</span>
           </div>
+        </div>
+
+        <div class="pair-group" role="group" aria-label="Pilih pair kripto">
+          <button type="button" class="tf-btn pair-btn active" data-symbol="BTCUSDT">BTC</button>
+          <button type="button" class="tf-btn pair-btn" data-symbol="ETHUSDT">ETH</button>
+          <button type="button" class="tf-btn pair-btn" data-symbol="HYPEUSDT">HYPE</button>
         </div>
       </div>
 
@@ -778,6 +806,8 @@
   <div id="exitToast" class="exit-toast" role="status" aria-live="polite" hidden></div>
 
   <script>
+    const elPair = document.getElementById("pairLabel");
+    const elVolLabel = document.getElementById("volLabel");
     const elPrice = document.getElementById("price");
     const elChange = document.getElementById("change");
     const elHigh = document.getElementById("high");
@@ -801,19 +831,28 @@
     const targetDown = document.getElementById("targetDown");
     const candlePct = document.getElementById("candlePct");
     const tfButtons = document.querySelectorAll(".tf-btn[data-interval]");
+    const pairButtons = document.querySelectorAll(".pair-btn[data-symbol]");
     const levelsBtn = document.getElementById("levelsBtn");
     const levelsModal = document.getElementById("levelsModal");
     const levelsClose = document.getElementById("levelsClose");
     const levelsList = document.getElementById("levelsList");
 
+    const PAIRS = {
+      BTCUSDT: { symbol: "BTCUSDT", stream: "btcusdt", base: "BTC", label: "BTC / USDT", hasLevels: true },
+      ETHUSDT: { symbol: "ETHUSDT", stream: "ethusdt", base: "ETH", label: "ETH / USDT", hasLevels: false },
+      HYPEUSDT: { symbol: "HYPEUSDT", stream: "hypeusdt", base: "HYPE", label: "HYPE / USDT", hasLevels: false }
+    };
     const TREND_LEVELS = [38000, 48500, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
     const RENDER_THROTTLE_MS = 750;
     const RIGHT_AXIS_W = 104;
 
+    let currentPair = PAIRS.BTCUSDT;
     let currentInterval = "5m";
     let currentLimit = 72;
     let candles = [];
     let hoverIndex = null;
+    let tickerWS = null;
+    let tickerReconnectTimer = null;
     let klineWS = null;
     let reconnectTimer = null;
     let lastDrawTime = 0;
@@ -937,34 +976,53 @@
       throw lastErr || new Error("REST unavailable");
     }
 
-    async function loadInitialTicker() {
+    async function loadInitialTicker(symbol = currentPair.symbol) {
       try {
-        const d = await fetchBinanceJson("/api/v3/ticker/24hr?symbol=BTCUSDT");
+        const d = await fetchBinanceJson(`/api/v3/ticker/24hr?symbol=${symbol}`);
+        if (symbol !== currentPair.symbol) return;
         renderTicker(d.lastPrice, d.priceChangePercent, d.highPrice, d.lowPrice, d.volume);
       } catch (_) {
-        if (!elDot.classList.contains("live")) {
+        if (symbol === currentPair.symbol && !elDot.classList.contains("live")) {
           elStatus.textContent = "Gagal memuat REST";
         }
       }
     }
 
-    function connectTickerWS() {
-      const ws = new WebSocket(`${WS_BASE}/btcusdt@ticker`);
+    function connectTickerWS(pair = currentPair) {
+      if (tickerReconnectTimer) {
+        clearTimeout(tickerReconnectTimer);
+        tickerReconnectTimer = null;
+      }
+      if (tickerWS) {
+        tickerWS.onopen = null;
+        tickerWS.onmessage = null;
+        tickerWS.onclose = null;
+        tickerWS.onerror = null;
+        tickerWS.close();
+        tickerWS = null;
+      }
+
+      const ws = new WebSocket(`${WS_BASE}/${pair.stream}@ticker`);
+      tickerWS = ws;
 
       ws.onopen = () => {
+        if (tickerWS !== ws) return;
         elDot.classList.add("live");
         elStatus.textContent = "Live";
       };
 
       ws.onmessage = (event) => {
+        if (tickerWS !== ws) return;
         const d = JSON.parse(event.data);
+        if (d.s && d.s !== currentPair.symbol) return;
         renderTicker(d.c, d.P, d.h, d.l, d.v);
       };
 
       ws.onclose = () => {
+        if (tickerWS !== ws) return;
         elDot.classList.remove("live");
         elStatus.textContent = "Reconnecting...";
-        setTimeout(connectTickerWS, 3000);
+        tickerReconnectTimer = setTimeout(() => connectTickerWS(currentPair), 3000);
       };
 
       ws.onerror = () => ws.close();
@@ -1163,7 +1221,9 @@
 
       ctx.textAlign = "left";
 
-      drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf);
+      if (currentPair.hasLevels) {
+        drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf);
+      }
 
       candles.forEach((k, i) => {
         const xCenter = padX + i * step + step / 2;
@@ -1270,11 +1330,12 @@
       drawCandles();
     });
 
-    async function loadCandles(interval, limit) {
+    async function loadCandles(interval, limit, symbol = currentPair.symbol) {
       try {
         const rows = await fetchBinanceJson(
-          `/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`
+          `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
         );
+        if (symbol !== currentPair.symbol || interval !== currentInterval) return;
         candles = rows.map((r) => ({
           t: r[0],
           o: Number(r[1]),
@@ -1287,25 +1348,27 @@
       } catch (_) {}
     }
 
-    function connectKlineWS(interval, limit) {
+    function connectKlineWS(interval, limit, pair = currentPair) {
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
       if (klineWS) {
+        klineWS.onmessage = null;
         klineWS.onclose = null;
         klineWS.onerror = null;
         klineWS.close();
         klineWS = null;
       }
 
-      const ws = new WebSocket(`${WS_BASE}/btcusdt@kline_${interval}`);
+      const ws = new WebSocket(`${WS_BASE}/${pair.stream}@kline_${interval}`);
       klineWS = ws;
 
       ws.onmessage = (event) => {
+        if (klineWS !== ws) return;
         const msg = JSON.parse(event.data);
         const k = msg.k;
-        if (!k || k.i !== currentInterval) return;
+        if (!k || k.i !== currentInterval || (msg.s && msg.s !== currentPair.symbol)) return;
 
         const item = {
           t: k.t,
@@ -1327,11 +1390,55 @@
 
       ws.onclose = () => {
         if (klineWS !== ws) return;
-        reconnectTimer = setTimeout(() => connectKlineWS(currentInterval, currentLimit), 3000);
+        reconnectTimer = setTimeout(() => connectKlineWS(currentInterval, currentLimit, currentPair), 3000);
       };
 
       ws.onerror = () => ws.close();
     }
+
+    function selectPair(symbol) {
+      const nextPair = PAIRS[symbol];
+      if (!nextPair || nextPair.symbol === currentPair.symbol) return;
+
+      currentPair = nextPair;
+      pairButtons.forEach((b) =>
+        b.classList.toggle("active", b.dataset.symbol === symbol)
+      );
+
+      elPair.textContent = currentPair.label;
+      elVolLabel.textContent = `Vol (${currentPair.base})`;
+      document.title = `${currentPair.base}/USDT Monitor`;
+      levelsBtn.hidden = !currentPair.hasLevels;
+      if (!currentPair.hasLevels && !levelsModal.hidden) {
+        setLevelsOpen(false);
+      }
+
+      elDot.classList.remove("live");
+      elStatus.textContent = "Menghubungkan...";
+      elPrice.textContent = "--";
+      elChange.textContent = "--";
+      elChange.className = "change";
+      elHigh.textContent = "--";
+      elLow.textContent = "--";
+      elVol.textContent = "--";
+      elUpdated.textContent = "Update: --";
+      rangeLabel.textContent = "--";
+      lastTickerPrice = null;
+      lastRange = null;
+      candles = [];
+      hoverIndex = null;
+      drawCandles();
+      updateInspectBar(null);
+
+      loadInitialTicker(currentPair.symbol);
+      connectTickerWS(currentPair);
+      loadCandles(currentInterval, currentLimit, currentPair.symbol);
+      connectKlineWS(currentInterval, currentLimit, currentPair);
+    }
+
+    pairButtons.forEach((btn) => {
+      btn.addEventListener("click", () => selectPair(btn.dataset.symbol));
+    });
 
     tfButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
