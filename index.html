@@ -440,7 +440,7 @@
     }
 
     .pair-group {
-      margin-top: 18px;
+      margin-bottom: 14px;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
@@ -675,7 +675,7 @@
       }
 
       .pair-group {
-        margin-top: 10px;
+        margin-bottom: 8px;
         gap: 6px;
       }
 
@@ -758,6 +758,12 @@
           <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
         </div>
 
+        <div class="pair-group" role="group" aria-label="Pilih pair kripto">
+          <button type="button" class="tf-btn pair-btn active" data-symbol="BTCUSDT">BTC</button>
+          <button type="button" class="tf-btn pair-btn" data-symbol="ETHUSDT">ETH</button>
+          <button type="button" class="tf-btn pair-btn" data-symbol="HYPEUSDT">HYPE</button>
+        </div>
+
         <div id="price" class="price">--</div>
         <div id="change" class="change">--</div>
 
@@ -774,12 +780,6 @@
             <span id="volLabel" class="label">Vol (BTC)</span>
             <span id="vol" class="val">--</span>
           </div>
-        </div>
-
-        <div class="pair-group" role="group" aria-label="Pilih pair kripto">
-          <button type="button" class="tf-btn pair-btn active" data-symbol="BTCUSDT">BTC</button>
-          <button type="button" class="tf-btn pair-btn" data-symbol="ETHUSDT">ETH</button>
-          <button type="button" class="tf-btn pair-btn" data-symbol="HYPEUSDT">HYPE</button>
         </div>
       </div>
 
