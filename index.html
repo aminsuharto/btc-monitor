@@ -85,8 +85,9 @@
     .chart-title-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
+      flex-wrap: wrap;
     }
 
     .chart-title {
@@ -692,6 +693,7 @@
 
       .chart-title-group {
         gap: 6px;
+        flex-wrap: nowrap;
       }
 
       .chart-title {
@@ -891,17 +893,6 @@
             <option value="HYPEUSDT">HYPE</option>
             <option value="ZECUSDT">ZEC</option>
           </select>
-          <span id="chartTitle" class="chart-title">6 Jam</span>
-          <button
-            type="button"
-            id="levelsBtn"
-            class="tf-btn levels-btn"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-controls="levelsModal"
-          >Level</button>
-        </div>
-        <div class="tf-group" role="group" aria-label="Pilih interval dan jumlah candle">
           <select id="intervalSelect" class="tf-select" aria-label="Interval candlestick">
             <option value="5m" selected>5m</option>
             <option value="15m">15m</option>
@@ -921,6 +912,17 @@
             <option value="108">108</option>
             <option value="120">120</option>
           </select>
+          <span id="chartTitle" class="chart-title">6 Jam</span>
+          <button
+            type="button"
+            id="levelsBtn"
+            class="tf-btn levels-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="levelsModal"
+          >Level</button>
+        </div>
+        <div class="tf-group" role="group" aria-label="Tutup">
           <button type="button" id="exitChartBtn" class="tf-btn exit-x-btn" aria-label="Keluar" title="Keluar">&times;</button>
         </div>
       </div>
