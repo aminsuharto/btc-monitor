@@ -164,6 +164,78 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
+    .levels-add-form {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .levels-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.9rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .levels-input:focus {
+      outline: none;
+      border-color: rgba(59, 130, 246, 0.75);
+    }
+
+    .levels-add-btn {
+      flex-shrink: 0;
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.65);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .levels-add-btn:hover {
+      background: rgba(59, 130, 246, 0.34);
+    }
+
+    .levels-error {
+      padding: 6px 12px 0;
+      color: #fca5a5;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .levels-error[hidden] {
+      display: none;
+    }
+
+    .levels-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .levels-del {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      font-size: 0.95rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .levels-del:hover {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+
     .levels-list {
       list-style: none;
       margin: 0;
@@ -799,6 +871,18 @@
         <h2 id="levelsTitle">Garis Tren (USDT)</h2>
         <button type="button" id="levelsClose" class="levels-close" aria-label="Tutup">&times;</button>
       </div>
+      <form id="levelsAddForm" class="levels-add-form" autocomplete="off">
+        <input
+          id="levelsInput"
+          class="levels-input"
+          type="text"
+          inputmode="decimal"
+          placeholder="Contoh: 50000 atau 50k"
+          aria-label="Tambah harga garis tren (USDT)"
+        />
+        <button type="submit" id="levelsAddBtn" class="levels-add-btn">Add</button>
+      </form>
+      <div id="levelsError" class="levels-error" role="alert" hidden></div>
       <ul id="levelsList" class="levels-list"></ul>
     </div>
   </div>
@@ -836,13 +920,64 @@
     const levelsModal = document.getElementById("levelsModal");
     const levelsClose = document.getElementById("levelsClose");
     const levelsList = document.getElementById("levelsList");
+    const levelsAddForm = document.getElementById("levelsAddForm");
+    const levelsInput = document.getElementById("levelsInput");
+    const levelsError = document.getElementById("levelsError");
 
     const PAIRS = {
       BTCUSDT: { symbol: "BTCUSDT", stream: "btcusdt", base: "BTC", label: "BTC / USDT", hasLevels: true },
       ETHUSDT: { symbol: "ETHUSDT", stream: "ethusdt", base: "ETH", label: "ETH / USDT", hasLevels: false },
       HYPEUSDT: { symbol: "HYPEUSDT", stream: "hypeusdt", base: "HYPE", label: "HYPE / USDT", hasLevels: false }
     };
-    const TREND_LEVELS = [38000, 48500, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
+    const DEFAULT_TREND_LEVELS = [38000, 48500, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
+    const CUSTOM_LEVELS_KEY = "btc_monitor_custom_levels_v1";
+
+    function loadCustomLevels() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_LEVELS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return [...new Set(
+          parsed
+            .map(Number)
+            .filter((n) => Number.isFinite(n) && n > 0 && !DEFAULT_TREND_LEVELS.includes(n))
+        )];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveCustomLevels() {
+      try {
+        localStorage.setItem(CUSTOM_LEVELS_KEY, JSON.stringify(customLevels));
+      } catch (_) {}
+    }
+
+    let customLevels = loadCustomLevels();
+
+    function getAllTrendLevels() {
+      return [...new Set([...DEFAULT_TREND_LEVELS, ...customLevels])].sort((a, b) => a - b);
+    }
+
+    function formatLevelK(level) {
+      const k = level / 1000;
+      return `${Number.isInteger(k) ? k : Number(k.toFixed(2))}k`;
+    }
+
+    function parseLevelInput(raw) {
+      const cleaned = raw.trim().toLowerCase().replace(/[\s,$]/g, "");
+      if (!cleaned) return NaN;
+      const match = cleaned.match(/^(\d+(?:\.\d+)?)(k)?$/);
+      if (!match) return NaN;
+      const num = Number(match[1]) * (match[2] ? 1000 : 1);
+      return Number.isFinite(num) && num > 0 ? Math.round(num * 100) / 100 : NaN;
+    }
+
+    function showLevelsError(msg) {
+      levelsError.textContent = msg;
+      levelsError.hidden = !msg;
+    }
     const RENDER_THROTTLE_MS = 750;
     const RIGHT_AXIS_W = 104;
 
@@ -933,11 +1068,13 @@
     }
 
     function renderLevelsList() {
-      levelsList.innerHTML = [...TREND_LEVELS]
+      const allLevels = getAllTrendLevels();
+      levelsList.innerHTML = allLevels
         .reverse()
         .map((level) => {
           const inRange =
             lastRange && level >= lastRange.minP && level <= lastRange.maxP;
+          const isCustom = customLevels.includes(level);
           let diffHtml = `<span class="levels-diff">--</span>`;
           if (lastTickerPrice && Number.isFinite(lastTickerPrice)) {
             const diff = ((level - lastTickerPrice) / lastTickerPrice) * 100;
@@ -945,9 +1082,12 @@
             diffHtml = `<span class="levels-diff ${cls}">${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%</span>`;
           }
           const badge = inRange ? `<span class="levels-badge">di grafik</span>` : "";
+          const delBtn = isCustom
+            ? `<button type="button" class="levels-del" data-remove-level="${level}" aria-label="Hapus level ${level}" title="Hapus">&times;</button>`
+            : "";
           return `<li class="levels-item${inRange ? " in-range" : ""}">
-            <span class="levels-price">$${level.toLocaleString("en-US")} <span class="levels-k">${level / 1000}k</span>${badge}</span>
-            ${diffHtml}
+            <span class="levels-price">$${level.toLocaleString("en-US")} <span class="levels-k">${formatLevelK(level)}</span>${badge}</span>
+            <span class="levels-right">${diffHtml}${delBtn}</span>
           </li>`;
         })
         .join("");
@@ -956,7 +1096,10 @@
     function setLevelsOpen(open) {
       levelsModal.hidden = !open;
       levelsBtn.setAttribute("aria-expanded", String(open));
-      if (open) renderLevelsList();
+      if (open) {
+        showLevelsError("");
+        renderLevelsList();
+      }
     }
 
     const REST_BASES = ["https://data-api.binance.vision", "https://api.binance.com"];
@@ -1054,7 +1197,7 @@
     }
 
     function drawTrendLines(padX, plotW, padY, plotH, minP, maxP, yOf) {
-      TREND_LEVELS.forEach((level) => {
+      getAllTrendLevels().forEach((level) => {
         if (level < minP || level > maxP) return;
         const y = yOf(level);
         if (y < padY || y > padY + plotH) return;
@@ -1068,7 +1211,7 @@
         ctx.lineTo(padX + plotW, y);
         ctx.stroke();
 
-        const label = `${level / 1000}k`;
+        const label = formatLevelK(level);
         ctx.font = "700 11px system-ui, -apple-system, sans-serif";
         const tw = ctx.measureText(label).width + 10;
         const bx = padX + 4;
@@ -1463,6 +1606,36 @@
     levelsClose.addEventListener("click", () => setLevelsOpen(false));
     levelsModal.addEventListener("click", (e) => {
       if (e.target === levelsModal) setLevelsOpen(false);
+    });
+    levelsInput.addEventListener("input", () => {
+      if (!levelsError.hidden) showLevelsError("");
+    });
+    levelsAddForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = parseLevelInput(levelsInput.value);
+      if (!Number.isFinite(val)) {
+        showLevelsError("Masukkan harga yang valid, mis. 50000 atau 50k.");
+        return;
+      }
+      if (getAllTrendLevels().includes(val)) {
+        showLevelsError(`Level $${val.toLocaleString("en-US")} sudah ada di daftar.`);
+        return;
+      }
+      customLevels.push(val);
+      saveCustomLevels();
+      levelsInput.value = "";
+      showLevelsError("");
+      renderLevelsList();
+      drawCandles();
+    });
+    levelsList.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove-level]");
+      if (!btn) return;
+      const targetLevel = Number(btn.dataset.removeLevel);
+      customLevels = customLevels.filter((lvl) => lvl !== targetLevel);
+      saveCustomLevels();
+      renderLevelsList();
+      drawCandles();
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !levelsModal.hidden) setLevelsOpen(false);
