@@ -531,18 +531,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .pair-group {
-      margin-bottom: 14px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-
-    .pair-btn {
-      text-align: center;
-      padding: 8px 10px;
-    }
-
     .actions {
       border-top: 1px solid var(--border);
       padding-top: 14px;
@@ -772,16 +760,6 @@
         font-size: 0.9rem;
       }
 
-      .pair-group {
-        margin-bottom: 8px;
-        gap: 6px;
-      }
-
-      .pair-btn {
-        padding: 4px 6px;
-        font-size: 0.78rem;
-      }
-
       .actions {
         padding-top: 8px;
         gap: 8px;
@@ -822,6 +800,12 @@
             aria-expanded="false"
             aria-controls="levelsModal"
           >Level</button>
+          <select id="pairSelect" class="tf-select" aria-label="Pilih pair kripto">
+            <option value="BTCUSDT" selected>BTC</option>
+            <option value="ETHUSDT">ETH</option>
+            <option value="HYPEUSDT">HYPE</option>
+            <option value="ZECUSDT">ZEC</option>
+          </select>
         </div>
         <div class="tf-group" role="group" aria-label="Pilih interval dan jumlah candle">
           <select id="intervalSelect" class="tf-select" aria-label="Interval candlestick">
@@ -870,12 +854,6 @@
           <div id="pairLabel" class="pair">BTC / USDT</div>
           <div class="brand-name">©AminZ</div>
           <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
-        </div>
-
-        <div class="pair-group" role="group" aria-label="Pilih pair kripto">
-          <button type="button" class="tf-btn pair-btn active" data-symbol="BTCUSDT">BTC</button>
-          <button type="button" class="tf-btn pair-btn" data-symbol="ETHUSDT">ETH</button>
-          <button type="button" class="tf-btn pair-btn" data-symbol="HYPEUSDT">HYPE</button>
         </div>
 
         <div id="price" class="price">--</div>
@@ -958,7 +936,7 @@
     const candlePct = document.getElementById("candlePct");
     const intervalSelect = document.getElementById("intervalSelect");
     const limitSelect = document.getElementById("limitSelect");
-    const pairButtons = document.querySelectorAll(".pair-btn[data-symbol]");
+    const pairSelect = document.getElementById("pairSelect");
     const levelsBtn = document.getElementById("levelsBtn");
     const levelsModal = document.getElementById("levelsModal");
     const levelsClose = document.getElementById("levelsClose");
@@ -970,7 +948,8 @@
     const PAIRS = {
       BTCUSDT: { symbol: "BTCUSDT", stream: "btcusdt", base: "BTC", label: "BTC / USDT", hasLevels: true },
       ETHUSDT: { symbol: "ETHUSDT", stream: "ethusdt", base: "ETH", label: "ETH / USDT", hasLevels: false },
-      HYPEUSDT: { symbol: "HYPEUSDT", stream: "hypeusdt", base: "HYPE", label: "HYPE / USDT", hasLevels: false }
+      HYPEUSDT: { symbol: "HYPEUSDT", stream: "hypeusdt", base: "HYPE", label: "HYPE / USDT", hasLevels: false },
+      ZECUSDT: { symbol: "ZECUSDT", stream: "zecusdt", base: "ZEC", label: "ZEC / USDT", hasLevels: false }
     };
     const DEFAULT_TREND_LEVELS = [38000, 48500, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
     const CUSTOM_LEVELS_KEY = "btc_monitor_custom_levels_v1";
@@ -1117,7 +1096,7 @@
       const { candle: k } = active;
       const pct = candleChangePct(k);
       const isUp = pct >= 0;
-      const modeLabel = idx !== null ? "Candle" : "Terakhir";
+      const modeLabel = idx !== null ? "Candle" : "Last";
       const upPrice = k.o * 1.02;
       const downPrice = k.o * 0.98;
 
@@ -1630,9 +1609,7 @@
       if (!nextPair || nextPair.symbol === currentPair.symbol) return;
 
       currentPair = nextPair;
-      pairButtons.forEach((b) =>
-        b.classList.toggle("active", b.dataset.symbol === symbol)
-      );
+      pairSelect.value = symbol;
 
       elPair.textContent = currentPair.label;
       elVolLabel.textContent = `Vol (${currentPair.base})`;
@@ -1665,9 +1642,7 @@
       connectKlineWS(currentInterval, currentLimit, currentPair);
     }
 
-    pairButtons.forEach((btn) => {
-      btn.addEventListener("click", () => selectPair(btn.dataset.symbol));
-    });
+    pairSelect.addEventListener("change", () => selectPair(pairSelect.value));
 
     function applyTimeframe() {
       const nextInterval = intervalSelect.value;
