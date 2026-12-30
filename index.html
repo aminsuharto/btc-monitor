@@ -348,6 +348,62 @@
       flex-wrap: wrap;
     }
 
+    .history-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-label {
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .history-select {
+      padding: 4px 8px;
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+    }
+
+    .history-run-btn {
+      padding: 4px 12px;
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+    .history-run-btn:hover:not(:disabled) {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.8);
+    }
+
+    .history-stop-btn {
+      padding: 4px 12px;
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .history-stop-btn:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.8);
+    }
+
+    .history-run-btn:disabled,
+    .history-stop-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .history-status {
+      font-size: clamp(0.76rem, 0.95vw, 0.88rem);
+      font-weight: 600;
+      color: #60a5fa;
+    }
+    .history-status[hidden] {
+      display: none;
+    }
+
     .candle-inspect {
       display: flex;
       justify-content: space-between;
@@ -671,6 +727,32 @@
         gap: 6px;
       }
 
+      .history-bar {
+        gap: 6px;
+        margin-bottom: 4px;
+        flex-wrap: nowrap;
+      }
+
+      .history-label {
+        font-size: 0.72rem;
+      }
+
+      .history-select {
+        padding: 2px 6px;
+        font-size: 0.74rem;
+      }
+
+      .history-run-btn,
+      .history-stop-btn {
+        padding: 2px 9px;
+        font-size: 0.74rem;
+      }
+
+      .history-status {
+        font-size: 0.7rem;
+        white-space: nowrap;
+      }
+
       .candle-inspect {
         padding: 4px 8px;
         margin-bottom: 6px;
@@ -831,6 +913,16 @@
         </div>
       </div>
 
+      <div class="history-bar" role="group" aria-label="Mode history candlestick">
+        <span class="history-label">History</span>
+        <select id="historyDateSelect" class="tf-select history-select" aria-label="Pilih tanggal history">
+          <option value="now" selected>Now</option>
+        </select>
+        <button type="button" id="historyRunBtn" class="tf-btn history-run-btn" disabled>Run</button>
+        <button type="button" id="historyStopBtn" class="tf-btn history-stop-btn" disabled>Stop</button>
+        <span id="historyStatus" class="history-status" hidden></span>
+      </div>
+
       <div class="range-row">
         <span id="tfInfo">Interval: 5m (72 candle)</span>
         <span id="rangeLabel">--</span>
@@ -937,6 +1029,10 @@
     const intervalSelect = document.getElementById("intervalSelect");
     const limitSelect = document.getElementById("limitSelect");
     const pairSelect = document.getElementById("pairSelect");
+    const historyDateSelect = document.getElementById("historyDateSelect");
+    const historyRunBtn = document.getElementById("historyRunBtn");
+    const historyStopBtn = document.getElementById("historyStopBtn");
+    const historyStatus = document.getElementById("historyStatus");
     const levelsBtn = document.getElementById("levelsBtn");
     const levelsModal = document.getElementById("levelsModal");
     const levelsClose = document.getElementById("levelsClose");
@@ -1018,6 +1114,17 @@
     let lastTickerPrice = null;
     let lastRange = null;
 
+    const REPLAY_INTERVAL_MS = 500;
+    const HISTORY_DAYS_BACK = 90;
+    let historyMode = false;
+    let historySelectedDate = "now";
+    let replayTimer = null;
+    let replayQueue = [];
+    let replayLoading = false;
+    let replayReachedLive = false;
+    let historyRequestToken = 0;
+    let historyStatusTimer = null;
+
     const fmtPrice = (n) =>
       Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fmtVol = (n) =>
@@ -1035,6 +1142,7 @@
       };
     };
     const isLongIntraday = () =>
+      historyMode ||
       (currentInterval === "5m" && currentLimit * 5 > 1440) ||
       (currentInterval === "15m" && currentLimit * 15 > 1440);
     const fmtCandleMetaTime = (ms) => {
@@ -1539,24 +1647,26 @@
     });
 
     async function loadCandles(interval, limit, symbol = currentPair.symbol) {
+      const token = historyRequestToken;
       try {
         const rows = await fetchBinanceJson(
           `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
         );
-        if (symbol !== currentPair.symbol || interval !== currentInterval) return;
+        if (historyMode || token !== historyRequestToken || symbol !== currentPair.symbol || interval !== currentInterval) return;
         candles = rows.map((r) => ({
           t: r[0],
           o: Number(r[1]),
           h: Number(r[2]),
           l: Number(r[3]),
-          c: Number(r[4])
+          c: Number(r[4]),
+          closeTime: r[6]
         }));
         hoverIndex = null;
         drawCandles();
       } catch (_) {}
     }
 
-    function connectKlineWS(interval, limit, pair = currentPair) {
+    function disconnectKlineWS() {
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -1568,12 +1678,17 @@
         klineWS.close();
         klineWS = null;
       }
+    }
+
+    function connectKlineWS(interval, limit, pair = currentPair) {
+      disconnectKlineWS();
+      if (historyMode) return;
 
       const ws = new WebSocket(`${WS_BASE}/${pair.stream}@kline_${interval}`);
       klineWS = ws;
 
       ws.onmessage = (event) => {
-        if (klineWS !== ws) return;
+        if (klineWS !== ws || historyMode) return;
         const msg = JSON.parse(event.data);
         const k = msg.k;
         if (!k || k.i !== currentInterval || (msg.s && msg.s !== currentPair.symbol)) return;
@@ -1583,7 +1698,8 @@
           o: Number(k.o),
           h: Number(k.h),
           l: Number(k.l),
-          c: Number(k.c)
+          c: Number(k.c),
+          closeTime: k.T
         };
 
         const lastIdx = candles.length - 1;
@@ -1597,12 +1713,247 @@
       };
 
       ws.onclose = () => {
-        if (klineWS !== ws) return;
+        if (klineWS !== ws || historyMode) return;
         reconnectTimer = setTimeout(() => connectKlineWS(currentInterval, currentLimit, currentPair), 3000);
       };
 
       ws.onerror = () => ws.close();
     }
+
+    function setHistoryStatus(text, autoHideMs = 0) {
+      if (historyStatusTimer) {
+        clearTimeout(historyStatusTimer);
+        historyStatusTimer = null;
+      }
+      if (!text) {
+        historyStatus.hidden = true;
+        historyStatus.textContent = "";
+        return;
+      }
+      historyStatus.textContent = text;
+      historyStatus.hidden = false;
+      if (autoHideMs > 0) {
+        historyStatusTimer = setTimeout(() => {
+          historyStatus.hidden = true;
+          historyStatus.textContent = "";
+        }, autoHideMs);
+      }
+    }
+
+    function populateHistoryDates() {
+      const frag = document.createDocumentFragment();
+      const nowOpt = document.createElement("option");
+      nowOpt.value = "now";
+      nowOpt.textContent = "Now";
+      nowOpt.selected = true;
+      frag.appendChild(nowOpt);
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      for (let i = 1; i <= HISTORY_DAYS_BACK; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        const opt = document.createElement("option");
+        opt.value = `${y}-${m}-${day}`;
+        opt.textContent = d.toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric"
+        });
+        frag.appendChild(opt);
+      }
+      historyDateSelect.innerHTML = "";
+      historyDateSelect.appendChild(frag);
+    }
+
+    function stopReplayTimer() {
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+    }
+
+    function enterLiveMode(statusMsg = "") {
+      historyRequestToken++;
+      stopReplayTimer();
+      replayQueue = [];
+      replayLoading = false;
+      replayReachedLive = false;
+      historyMode = false;
+      historySelectedDate = "now";
+      historyDateSelect.value = "now";
+      historyRunBtn.disabled = true;
+      historyStopBtn.disabled = true;
+      setHistoryStatus(statusMsg, statusMsg ? 3000 : 0);
+
+      loadCandles(currentInterval, currentLimit, currentPair.symbol);
+      connectKlineWS(currentInterval, currentLimit, currentPair);
+    }
+
+    async function enterHistoryDate(dateStr) {
+      if (!dateStr || dateStr === "now") {
+        enterLiveMode();
+        return;
+      }
+
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const endTime = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+      if (!Number.isFinite(endTime) || endTime >= Date.now()) {
+        enterLiveMode();
+        return;
+      }
+
+      const token = ++historyRequestToken;
+      stopReplayTimer();
+      replayQueue = [];
+      replayLoading = false;
+      replayReachedLive = false;
+      historyMode = true;
+      historySelectedDate = dateStr;
+      historyDateSelect.value = dateStr;
+      historyRunBtn.disabled = true;
+      historyStopBtn.disabled = true;
+      disconnectKlineWS();
+      setHistoryStatus("Memuat...");
+
+      try {
+        const rows = await fetchBinanceJson(
+          `/api/v3/klines?symbol=${currentPair.symbol}&interval=${currentInterval}&limit=${currentLimit}&endTime=${endTime}`
+        );
+        if (token !== historyRequestToken) return;
+        candles = rows.map((r) => ({
+          t: r[0],
+          o: Number(r[1]),
+          h: Number(r[2]),
+          l: Number(r[3]),
+          c: Number(r[4]),
+          closeTime: r[6]
+        }));
+        hoverIndex = null;
+        drawCandles();
+
+        const lastCandle = candles[candles.length - 1];
+        if (!lastCandle || lastCandle.closeTime >= Date.now()) {
+          historyRunBtn.disabled = true;
+          setHistoryStatus("Sudah di candle terbaru");
+        } else {
+          historyRunBtn.disabled = false;
+          setHistoryStatus("Mode History");
+        }
+      } catch (_) {
+        if (token === historyRequestToken) {
+          setHistoryStatus("Gagal memuat history");
+        }
+      }
+    }
+
+    async function fetchReplayBatch(token) {
+      if (replayLoading || replayReachedLive || token !== historyRequestToken) return;
+      const lastT = replayQueue.length
+        ? replayQueue[replayQueue.length - 1].t
+        : candles.length
+          ? candles[candles.length - 1].t
+          : 0;
+      if (!lastT) return;
+
+      replayLoading = true;
+      try {
+        const rows = await fetchBinanceJson(
+          `/api/v3/klines?symbol=${currentPair.symbol}&interval=${currentInterval}&startTime=${lastT + 1}&limit=500`
+        );
+        if (token !== historyRequestToken) return;
+        const mapped = rows
+          .map((r) => ({
+            t: r[0],
+            o: Number(r[1]),
+            h: Number(r[2]),
+            l: Number(r[3]),
+            c: Number(r[4]),
+            closeTime: r[6]
+          }))
+          .filter((item) => item.t > lastT);
+
+        replayQueue.push(...mapped);
+        const lastFetched = mapped[mapped.length - 1];
+        if (!mapped.length || mapped.length < 500 || (lastFetched && lastFetched.closeTime >= Date.now())) {
+          replayReachedLive = true;
+        }
+      } catch (_) {
+        if (token === historyRequestToken) {
+          stopReplayTimer();
+          historyRunBtn.disabled = false;
+          historyStopBtn.disabled = true;
+          setHistoryStatus("Gagal memuat data replay");
+        }
+      } finally {
+        if (token === historyRequestToken) replayLoading = false;
+      }
+    }
+
+    async function startReplay() {
+      if (!historyMode || replayTimer || !candles.length) return;
+      const token = historyRequestToken;
+      historyRunBtn.disabled = true;
+      historyStopBtn.disabled = false;
+      setHistoryStatus("Memuat replay...");
+
+      if (!replayQueue.length && !replayReachedLive) {
+        await fetchReplayBatch(token);
+      }
+      if (token !== historyRequestToken || !historyMode) return;
+      if (!replayQueue.length && replayReachedLive) {
+        enterLiveMode("Selesai · Kembali Live");
+        return;
+      }
+
+      setHistoryStatus("Replay (500ms)...");
+      replayTimer = setInterval(() => {
+        if (token !== historyRequestToken || !historyMode) {
+          stopReplayTimer();
+          return;
+        }
+        if (!replayQueue.length) {
+          if (replayReachedLive) {
+            enterLiveMode("Selesai · Kembali Live");
+          } else if (!replayLoading) {
+            fetchReplayBatch(token);
+          }
+          return;
+        }
+
+        const next = replayQueue.shift();
+        candles.push(next);
+        while (candles.length > currentLimit) candles.shift();
+        hoverIndex = null;
+        drawCandles();
+
+        if (next.closeTime >= Date.now()) {
+          enterLiveMode("Selesai · Kembali Live");
+          return;
+        }
+
+        if (replayQueue.length < 25 && !replayReachedLive && !replayLoading) {
+          fetchReplayBatch(token);
+        }
+      }, REPLAY_INTERVAL_MS);
+    }
+
+    function stopReplay() {
+      stopReplayTimer();
+      if (!historyMode) return;
+      historyRunBtn.disabled = !candles.length;
+      historyStopBtn.disabled = true;
+      setHistoryStatus("Berhenti");
+    }
+
+    historyDateSelect.addEventListener("change", () => {
+      enterHistoryDate(historyDateSelect.value);
+    });
+    historyRunBtn.addEventListener("click", startReplay);
+    historyStopBtn.addEventListener("click", stopReplay);
 
     function selectPair(symbol) {
       const nextPair = PAIRS[symbol];
@@ -1638,8 +1989,12 @@
 
       loadInitialTicker(currentPair.symbol);
       connectTickerWS(currentPair);
-      loadCandles(currentInterval, currentLimit, currentPair.symbol);
-      connectKlineWS(currentInterval, currentLimit, currentPair);
+      if (historyMode) {
+        enterHistoryDate(historySelectedDate);
+      } else {
+        loadCandles(currentInterval, currentLimit, currentPair.symbol);
+        connectKlineWS(currentInterval, currentLimit, currentPair);
+      }
     }
 
     pairSelect.addEventListener("change", () => selectPair(pairSelect.value));
@@ -1653,6 +2008,11 @@
       currentLimit = nextLimit;
       chartTitle.textContent = formatRangeLabel(currentInterval, currentLimit);
       tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
+
+      if (historyMode) {
+        enterHistoryDate(historySelectedDate);
+        return;
+      }
 
       loadCandles(currentInterval, currentLimit);
       if (intervalChanged) {
@@ -1769,6 +2129,7 @@
       new ResizeObserver(() => resizeCanvas()).observe(canvas);
     }
 
+    populateHistoryDates();
     loadInitialTicker();
     connectTickerWS();
     loadCandles(currentInterval, currentLimit).then(resizeCanvas);
