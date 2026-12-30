@@ -362,8 +362,15 @@
       color: var(--muted);
     }
 
-    .history-select {
+    .history-date {
       padding: 4px 8px;
+      font-size: clamp(0.8rem, 1vw, 0.92rem);
+      color-scheme: dark;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-now-btn {
+      padding: 4px 10px;
       font-size: clamp(0.8rem, 1vw, 0.92rem);
     }
 
@@ -737,8 +744,13 @@
         font-size: 0.72rem;
       }
 
-      .history-select {
+      .history-date {
         padding: 2px 6px;
+        font-size: 0.74rem;
+      }
+
+      .history-now-btn {
+        padding: 2px 8px;
         font-size: 0.74rem;
       }
 
@@ -873,6 +885,12 @@
     <section class="chart-box">
       <div class="chart-head">
         <div class="chart-title-group">
+          <select id="pairSelect" class="tf-select" aria-label="Pilih pair kripto">
+            <option value="BTCUSDT" selected>BTC</option>
+            <option value="ETHUSDT">ETH</option>
+            <option value="HYPEUSDT">HYPE</option>
+            <option value="ZECUSDT">ZEC</option>
+          </select>
           <span id="chartTitle" class="chart-title">6 Jam</span>
           <button
             type="button"
@@ -882,12 +900,6 @@
             aria-expanded="false"
             aria-controls="levelsModal"
           >Level</button>
-          <select id="pairSelect" class="tf-select" aria-label="Pilih pair kripto">
-            <option value="BTCUSDT" selected>BTC</option>
-            <option value="ETHUSDT">ETH</option>
-            <option value="HYPEUSDT">HYPE</option>
-            <option value="ZECUSDT">ZEC</option>
-          </select>
         </div>
         <div class="tf-group" role="group" aria-label="Pilih interval dan jumlah candle">
           <select id="intervalSelect" class="tf-select" aria-label="Interval candlestick">
@@ -915,9 +927,13 @@
 
       <div class="history-bar" role="group" aria-label="Mode history candlestick">
         <span class="history-label">History</span>
-        <select id="historyDateSelect" class="tf-select history-select" aria-label="Pilih tanggal history">
-          <option value="now" selected>Now</option>
-        </select>
+        <input
+          type="date"
+          id="historyDateInput"
+          class="tf-select history-date"
+          aria-label="Pilih tanggal history"
+        />
+        <button type="button" id="historyNowBtn" class="tf-btn history-now-btn active">Now</button>
         <button type="button" id="historyRunBtn" class="tf-btn history-run-btn" disabled>Run</button>
         <button type="button" id="historyStopBtn" class="tf-btn history-stop-btn" disabled>Stop</button>
         <span id="historyStatus" class="history-status" hidden></span>
@@ -1029,7 +1045,8 @@
     const intervalSelect = document.getElementById("intervalSelect");
     const limitSelect = document.getElementById("limitSelect");
     const pairSelect = document.getElementById("pairSelect");
-    const historyDateSelect = document.getElementById("historyDateSelect");
+    const historyDateInput = document.getElementById("historyDateInput");
+    const historyNowBtn = document.getElementById("historyNowBtn");
     const historyRunBtn = document.getElementById("historyRunBtn");
     const historyStopBtn = document.getElementById("historyStopBtn");
     const historyStatus = document.getElementById("historyStatus");
@@ -1115,7 +1132,6 @@
     let lastRange = null;
 
     const REPLAY_INTERVAL_MS = 500;
-    const HISTORY_DAYS_BACK = 90;
     let historyMode = false;
     let historySelectedDate = "now";
     let replayTimer = null;
@@ -1740,33 +1756,13 @@
       }
     }
 
-    function populateHistoryDates() {
-      const frag = document.createDocumentFragment();
-      const nowOpt = document.createElement("option");
-      nowOpt.value = "now";
-      nowOpt.textContent = "Now";
-      nowOpt.selected = true;
-      frag.appendChild(nowOpt);
-
+    function initHistoryDatePicker() {
       const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      for (let i = 1; i <= HISTORY_DAYS_BACK; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() - i);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        const opt = document.createElement("option");
-        opt.value = `${y}-${m}-${day}`;
-        opt.textContent = d.toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric"
-        });
-        frag.appendChild(opt);
-      }
-      historyDateSelect.innerHTML = "";
-      historyDateSelect.appendChild(frag);
+      const y = today.getFullYear();
+      const m = String(today.getMonth() + 1).padStart(2, "0");
+      const day = String(today.getDate()).padStart(2, "0");
+      historyDateInput.max = `${y}-${m}-${day}`;
+      historyDateInput.value = "";
     }
 
     function stopReplayTimer() {
@@ -1784,7 +1780,8 @@
       replayReachedLive = false;
       historyMode = false;
       historySelectedDate = "now";
-      historyDateSelect.value = "now";
+      historyDateInput.value = "";
+      historyNowBtn.classList.add("active");
       historyRunBtn.disabled = true;
       historyStopBtn.disabled = true;
       setHistoryStatus(statusMsg, statusMsg ? 3000 : 0);
@@ -1813,7 +1810,8 @@
       replayReachedLive = false;
       historyMode = true;
       historySelectedDate = dateStr;
-      historyDateSelect.value = dateStr;
+      historyDateInput.value = dateStr;
+      historyNowBtn.classList.remove("active");
       historyRunBtn.disabled = true;
       historyStopBtn.disabled = true;
       disconnectKlineWS();
@@ -1949,9 +1947,10 @@
       setHistoryStatus("Berhenti");
     }
 
-    historyDateSelect.addEventListener("change", () => {
-      enterHistoryDate(historyDateSelect.value);
+    historyDateInput.addEventListener("change", () => {
+      enterHistoryDate(historyDateInput.value || "now");
     });
+    historyNowBtn.addEventListener("click", () => enterLiveMode());
     historyRunBtn.addEventListener("click", startReplay);
     historyStopBtn.addEventListener("click", stopReplay);
 
@@ -2129,7 +2128,7 @@
       new ResizeObserver(() => resizeCanvas()).observe(canvas);
     }
 
-    populateHistoryDates();
+    initHistoryDatePicker();
     loadInitialTicker();
     connectTickerWS();
     loadCandles(currentInterval, currentLimit).then(resizeCanvas);
