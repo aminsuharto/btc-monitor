@@ -297,7 +297,27 @@
 
     .tf-group {
       display: flex;
+      align-items: center;
       gap: 8px;
+    }
+
+    .tf-select {
+      background-color: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: clamp(0.86rem, 1.1vw, 1rem);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tf-select:focus {
+      outline: none;
+      border-color: rgba(59, 130, 246, 0.75);
+    }
+    .tf-select option {
+      background-color: #0e1522;
+      color: #e5e7eb;
     }
 
     .tf-btn {
@@ -651,6 +671,12 @@
         border-radius: 6px;
       }
 
+      .tf-select {
+        padding: 3px 6px;
+        font-size: 0.78rem;
+        border-radius: 6px;
+      }
+
       .range-row {
         font-size: 0.72rem;
         margin-bottom: 4px;
@@ -797,10 +823,26 @@
             aria-controls="levelsModal"
           >Level</button>
         </div>
-        <div class="tf-group" role="group" aria-label="Pilih interval candlestick">
-          <button type="button" class="tf-btn active" data-interval="5m" data-limit="72" data-label="6 Jam">5m</button>
-          <button type="button" class="tf-btn" data-interval="15m" data-limit="48" data-label="12 Jam">15m</button>
-          <button type="button" class="tf-btn" data-interval="1h" data-limit="48" data-label="2 Hari">1h</button>
+        <div class="tf-group" role="group" aria-label="Pilih interval dan jumlah candle">
+          <select id="intervalSelect" class="tf-select" aria-label="Interval candlestick">
+            <option value="5m" selected>5m</option>
+            <option value="15m">15m</option>
+            <option value="1h">1h</option>
+            <option value="1d">1d</option>
+            <option value="1w">1w</option>
+            <option value="1M">1M</option>
+          </select>
+          <select id="limitSelect" class="tf-select" aria-label="Jumlah candle">
+            <option value="24">24</option>
+            <option value="36">36</option>
+            <option value="48">48</option>
+            <option value="60">60</option>
+            <option value="72" selected>72</option>
+            <option value="84">84</option>
+            <option value="96">96</option>
+            <option value="108">108</option>
+            <option value="120">120</option>
+          </select>
           <button type="button" id="exitChartBtn" class="tf-btn exit-x-btn" aria-label="Keluar" title="Keluar">&times;</button>
         </div>
       </div>
@@ -914,7 +956,8 @@
     const targetUp = document.getElementById("targetUp");
     const targetDown = document.getElementById("targetDown");
     const candlePct = document.getElementById("candlePct");
-    const tfButtons = document.querySelectorAll(".tf-btn[data-interval]");
+    const intervalSelect = document.getElementById("intervalSelect");
+    const limitSelect = document.getElementById("limitSelect");
     const pairButtons = document.querySelectorAll(".pair-btn[data-symbol]");
     const levelsBtn = document.getElementById("levelsBtn");
     const levelsModal = document.getElementById("levelsModal");
@@ -1002,16 +1045,52 @@
       Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
     const fmtTime = (ms) =>
       new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-    const fmtAxisTime = (ms) => {
+    const fmtDateParts = (ms) => {
       const d = new Date(ms);
-      const hhmm = d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      if (currentInterval === "1h") {
-        const day = String(d.getDate()).padStart(2, "0");
-        const mon = String(d.getMonth() + 1).padStart(2, "0");
-        return `${day}/${mon} ${hhmm}`;
-      }
-      return hhmm;
+      return {
+        day: String(d.getDate()).padStart(2, "0"),
+        mon: String(d.getMonth() + 1).padStart(2, "0"),
+        year: d.getFullYear(),
+        yy: String(d.getFullYear()).slice(-2),
+        hhmm: d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+      };
     };
+    const isLongIntraday = () =>
+      (currentInterval === "5m" && currentLimit * 5 > 1440) ||
+      (currentInterval === "15m" && currentLimit * 15 > 1440);
+    const fmtCandleMetaTime = (ms) => {
+      const p = fmtDateParts(ms);
+      if (currentInterval === "1M") return `${p.mon}/${p.year}`;
+      if (currentInterval === "1d" || currentInterval === "1w") return `${p.day}/${p.mon}/${p.year}`;
+      if (isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
+      return p.hhmm;
+    };
+    const fmtAxisTime = (ms) => {
+      const p = fmtDateParts(ms);
+      if (currentInterval === "1M") return `${p.mon}/${p.year}`;
+      if (currentInterval === "1d" || currentInterval === "1w") return `${p.day}/${p.mon}/${p.yy}`;
+      if (currentInterval === "1h" || isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
+      return p.hhmm;
+    };
+    function formatRangeLabel(interval, limit) {
+      if (interval === "5m" || interval === "15m") {
+        const totalMin = limit * (interval === "5m" ? 5 : 15);
+        if (totalMin < 60) return `${totalMin} Menit`;
+        const hours = totalMin / 60;
+        if (hours < 24) return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(1))} Jam`;
+        const days = hours / 24;
+        return `${Number.isInteger(days) ? days : Number(days.toFixed(1))} Hari`;
+      }
+      if (interval === "1h") {
+        if (limit < 24) return `${limit} Jam`;
+        const days = limit / 24;
+        return `${Number.isInteger(days) ? days : Number(days.toFixed(1))} Hari`;
+      }
+      if (interval === "1d") return `${limit} Hari`;
+      if (interval === "1w") return `${limit} Minggu`;
+      if (interval === "1M") return `${limit} Bulan`;
+      return `${limit} candle`;
+    }
 
     function candleChangePct(k) {
       if (!k || !k.o) return 0;
@@ -1043,7 +1122,7 @@
       const downPrice = k.o * 0.98;
 
       candleMeta.innerHTML =
-        `${modeLabel} <strong>${fmtTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
+        `${modeLabel} <strong>${fmtCandleMetaTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
       targetUp.textContent = `+2%: $${fmtPrice(upPrice)}`;
       targetDown.textContent = `-2%: $${fmtPrice(downPrice)}`;
       candlePct.textContent = `${isUp ? "+" : ""}${pct.toFixed(2)}%`;
@@ -1316,7 +1395,14 @@
 
       const timeFontSize = h < 220 ? 10 : 12;
       ctx.font = `600 ${timeFontSize}px system-ui, -apple-system, sans-serif`;
-      const minLabelGap = currentInterval === "1h" ? 96 : 64;
+      const minLabelGap =
+        currentInterval === "1h" || isLongIntraday()
+          ? 96
+          : currentInterval === "1d" || currentInterval === "1w"
+            ? 78
+            : currentInterval === "1M"
+              ? 72
+              : 64;
       const maxTimeTicks = Math.max(2, Math.floor(plotW / minLabelGap));
       const timeStep = Math.max(1, Math.ceil((candles.length - 1) / (maxTimeTicks - 1)));
       const tickIndices = [];
@@ -1526,7 +1612,7 @@
           candles[lastIdx] = item;
         } else {
           candles.push(item);
-          if (candles.length > limit) candles.shift();
+          if (candles.length > currentLimit) candles.shift();
         }
         scheduleDraw();
       };
@@ -1583,24 +1669,24 @@
       btn.addEventListener("click", () => selectPair(btn.dataset.symbol));
     });
 
-    tfButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextInterval = btn.dataset.interval;
-        const nextLimit = Number(btn.dataset.limit);
-        if (nextInterval === currentInterval) return;
+    function applyTimeframe() {
+      const nextInterval = intervalSelect.value;
+      const nextLimit = Number(limitSelect.value);
+      const intervalChanged = nextInterval !== currentInterval;
 
-        tfButtons.forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+      currentInterval = nextInterval;
+      currentLimit = nextLimit;
+      chartTitle.textContent = formatRangeLabel(currentInterval, currentLimit);
+      tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
 
-        currentInterval = nextInterval;
-        currentLimit = nextLimit;
-        chartTitle.textContent = btn.dataset.label;
-        tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
-
-        loadCandles(currentInterval, currentLimit);
+      loadCandles(currentInterval, currentLimit);
+      if (intervalChanged) {
         connectKlineWS(currentInterval, currentLimit);
-      });
-    });
+      }
+    }
+
+    intervalSelect.addEventListener("change", applyTimeframe);
+    limitSelect.addEventListener("change", applyTimeframe);
 
     levelsBtn.addEventListener("click", () => setLevelsOpen(levelsModal.hidden));
     levelsClose.addEventListener("click", () => setLevelsOpen(false));
