@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
-  <link rel="shortcut" type="image/png" href="./icons/icon-192.png" />
+  <link rel="shortcut icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>BTC/USDT Monitor</title>
   <style>
@@ -1225,8 +1225,8 @@
       const pct = candleChangePct(k);
       const isUp = pct >= 0;
       const modeLabel = idx !== null ? "Candle" : "Last";
-      const upPrice = k.o * 1.02;
-      const downPrice = k.o * 0.98;
+      const upPrice = k.l * 1.02;
+      const downPrice = k.h * 0.98;
 
       candleMeta.innerHTML =
         `${modeLabel} <strong>${fmtCandleMetaTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
@@ -1590,9 +1590,9 @@
 
       const active = getActiveCandle();
       if (active) {
-        const openPrice = active.candle.o;
-        drawTargetLine(openPrice * 1.02, "+2%", "#22c55e", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
-        drawTargetLine(openPrice * 0.98, "-2%", "#ef4444", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
+        const { l: lowPrice, h: highPrice } = active.candle;
+        drawTargetLine(lowPrice * 1.02, "+2%", "#22c55e", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
+        drawTargetLine(highPrice * 0.98, "-2%", "#ef4444", padX, plotW, axisW, padY, plotH, minP, maxP, yOf);
       }
 
       const last = candles[candles.length - 1];
