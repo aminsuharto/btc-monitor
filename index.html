@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
-  <link rel="shortcut icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="shortcut" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>BTC/USDT Monitor</title>
   <style>
@@ -897,6 +897,7 @@
             <option value="5m" selected>5m</option>
             <option value="15m">15m</option>
             <option value="1h">1h</option>
+            <option value="4h">4h</option>
             <option value="1d">1d</option>
             <option value="1w">1w</option>
             <option value="1M">1M</option>
@@ -1167,14 +1168,14 @@
       const p = fmtDateParts(ms);
       if (currentInterval === "1M") return `${p.mon}/${p.year}`;
       if (currentInterval === "1d" || currentInterval === "1w") return `${p.day}/${p.mon}/${p.year}`;
-      if (isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
+      if (currentInterval === "4h" || isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
       return p.hhmm;
     };
     const fmtAxisTime = (ms) => {
       const p = fmtDateParts(ms);
       if (currentInterval === "1M") return `${p.mon}/${p.year}`;
       if (currentInterval === "1d" || currentInterval === "1w") return `${p.day}/${p.mon}/${p.yy}`;
-      if (currentInterval === "1h" || isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
+      if (currentInterval === "1h" || currentInterval === "4h" || isLongIntraday()) return `${p.day}/${p.mon} ${p.hhmm}`;
       return p.hhmm;
     };
     function formatRangeLabel(interval, limit) {
@@ -1186,9 +1187,10 @@
         const days = hours / 24;
         return `${Number.isInteger(days) ? days : Number(days.toFixed(1))} Hari`;
       }
-      if (interval === "1h") {
-        if (limit < 24) return `${limit} Jam`;
-        const days = limit / 24;
+      if (interval === "1h" || interval === "4h") {
+        const hours = limit * (interval === "4h" ? 4 : 1);
+        if (hours < 24) return `${hours} Jam`;
+        const days = hours / 24;
         return `${Number.isInteger(days) ? days : Number(days.toFixed(1))} Hari`;
       }
       if (interval === "1d") return `${limit} Hari`;
@@ -1501,7 +1503,7 @@
       const timeFontSize = h < 220 ? 10 : 12;
       ctx.font = `600 ${timeFontSize}px system-ui, -apple-system, sans-serif`;
       const minLabelGap =
-        currentInterval === "1h" || isLongIntraday()
+        currentInterval === "1h" || currentInterval === "4h" || isLongIntraday()
           ? 96
           : currentInterval === "1d" || currentInterval === "1w"
             ? 78
