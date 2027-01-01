@@ -1875,7 +1875,7 @@
       const downPrice = k.h * 0.98;
 
       candleMeta.innerHTML =
-        `${modeLabel} <strong>${fmtCandleMetaTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
+        `${modeLabel} <strong>${fmtCandleMetaTime(k.t)}</strong> · O <strong>$${fmtPrice(k.o)}</strong> · H <strong>$${fmtPrice(k.h)}</strong> · L <strong>$${fmtPrice(k.l)}</strong> · C <strong>$${fmtPrice(k.c)}</strong>`;
       targetUp.textContent = `+2%: $${fmtPrice(upPrice)}`;
       targetDown.textContent = `-2%: $${fmtPrice(downPrice)}`;
       candlePct.textContent = `${isUp ? "+" : ""}${pct.toFixed(2)}%`;
