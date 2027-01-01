@@ -1,5 +1,5 @@
-const CACHE_NAME = "btc-monitor-v24";
-const ASSETS = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "btc-monitor-v25";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./anomaly-worker.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,12 +24,13 @@ self.addEventListener("fetch", (event) => {
   // Jangan meng-cache API harga / WebSocket agar data tetap fresh
   if (url.origin !== self.location.origin) return;
 
-  const isPage =
+  const isFreshAsset =
     event.request.mode === "navigate" ||
     url.pathname.endsWith("/") ||
-    url.pathname.endsWith("/index.html");
+    url.pathname.endsWith("/index.html") ||
+    url.pathname.endsWith("/anomaly-worker.js");
 
-  if (isPage) {
+  if (isFreshAsset) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {

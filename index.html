@@ -672,6 +672,97 @@
       display: none;
     }
 
+    .anomaly-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(14px, var(--st)) max(14px, var(--sr)) max(14px, var(--sb)) max(14px, var(--sl));
+      background: rgba(0, 0, 0, 0.68);
+    }
+    .anomaly-modal[hidden] {
+      display: none;
+    }
+
+    .anomaly-card {
+      width: min(420px, 100%);
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid rgba(59, 130, 246, 0.55);
+      border-radius: 14px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+      overflow: hidden;
+    }
+    .anomaly-card.is-preview {
+      border-color: rgba(245, 158, 11, 0.72);
+    }
+    .anomaly-card.is-up {
+      border-color: rgba(34, 197, 94, 0.72);
+    }
+    .anomaly-card.is-down {
+      border-color: rgba(239, 68, 68, 0.72);
+    }
+
+    .anomaly-head {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .anomaly-head h2 {
+      margin: 0;
+      font-size: clamp(0.96rem, 1.3vw, 1.08rem);
+      font-weight: 700;
+      color: #60a5fa;
+    }
+    .anomaly-card.is-preview .anomaly-head h2 {
+      color: #fbbf24;
+    }
+    .anomaly-card.is-up .anomaly-head h2 {
+      color: #4ade80;
+    }
+    .anomaly-card.is-down .anomaly-head h2 {
+      color: #fca5a5;
+    }
+
+    .anomaly-body {
+      padding: 16px;
+      overflow-y: auto;
+      font-size: clamp(0.92rem, 1.25vw, 1.02rem);
+      line-height: 1.45;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .anomaly-foot {
+      padding: 10px 16px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .anomaly-ok-btn {
+      min-width: 84px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #e5e7eb;
+      border: 1px solid rgba(59, 130, 246, 0.75);
+      border-radius: 9px;
+      padding: 8px 22px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .anomaly-ok-btn:hover,
+    .anomaly-ok-btn:focus {
+      outline: none;
+      background: rgba(59, 130, 246, 0.36);
+      border-color: #93c5fd;
+    }
+
     @media (orientation: landscape) and (max-height: 540px) {
       .screen {
         grid-template-columns: minmax(0, 1fr) clamp(220px, 28vw, 310px);
@@ -879,6 +970,24 @@
         padding: 3px 9px;
         font-size: 0.92rem;
       }
+
+      .anomaly-head {
+        padding: 9px 14px;
+      }
+
+      .anomaly-body {
+        padding: 11px 14px;
+        font-size: 0.88rem;
+      }
+
+      .anomaly-foot {
+        padding: 8px 14px 10px;
+      }
+
+      .anomaly-ok-btn {
+        padding: 6px 18px;
+        font-size: 0.84rem;
+      }
     }
   </style>
 </head>
@@ -1020,6 +1129,26 @@
 
   <div id="exitToast" class="exit-toast" role="status" aria-live="polite" hidden></div>
 
+  <div
+    id="anomalyModal"
+    class="anomaly-modal"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="anomalyModalTitle"
+    aria-describedby="anomalyModalMessage"
+    hidden
+  >
+    <div id="anomalyModalCard" class="anomaly-card">
+      <div class="anomaly-head">
+        <h2 id="anomalyModalTitle">Anomali Terdeteksi</h2>
+      </div>
+      <div id="anomalyModalMessage" class="anomaly-body"></div>
+      <div class="anomaly-foot">
+        <button type="button" id="anomalyModalOk" class="anomaly-ok-btn">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const elPair = document.getElementById("pairLabel");
     const elVolLabel = document.getElementById("volLabel");
@@ -1035,6 +1164,11 @@
     const exitBtn = document.getElementById("exitBtn");
     const exitChartBtn = document.getElementById("exitChartBtn");
     const exitToast = document.getElementById("exitToast");
+    const anomalyModal = document.getElementById("anomalyModal");
+    const anomalyModalCard = document.getElementById("anomalyModalCard");
+    const anomalyModalTitle = document.getElementById("anomalyModalTitle");
+    const anomalyModalMessage = document.getElementById("anomalyModalMessage");
+    const anomalyModalOk = document.getElementById("anomalyModalOk");
 
     const canvas = document.getElementById("candleChart");
     const ctx = canvas.getContext("2d");
@@ -1069,6 +1203,18 @@
     };
     const DEFAULT_TREND_LEVELS = [38000, 48500, 58000, 67000, 75000, 83000, 87000, 97000, 107000, 116000, 126000];
     const CUSTOM_LEVELS_KEY = "btc_monitor_custom_levels_v1";
+    const ANOMALY_DEDUP_KEY = "btc_monitor_live_anomaly_dedup_v1";
+    const HISTORY_ANOMALY_DEDUP_KEY = "btc_monitor_history_anomaly_dedup_v1";
+    const ANOMALY_DEDUP_MAX = 500;
+    const ANOMALY_HISTORY_SILENT = true;
+    const ANOMALY_CONFIG = {
+      windowN: 20,
+      windowM: 20,
+      zUp: 2.0,
+      zDown: -2.0,
+      rvolMin: 1.5,
+      history_silent: ANOMALY_HISTORY_SILENT
+    };
 
     function loadCustomLevels() {
       try {
@@ -1120,27 +1266,497 @@
     const RIGHT_AXIS_W = 104;
 
     let currentPair = PAIRS.BTCUSDT;
+    let activePair = currentPair.symbol;
     let currentInterval = "5m";
     let currentLimit = 72;
+    let currentRequestId = 0;
+    let liveSessionId = `live-${Date.now()}`;
+    let historySessionSeq = 0;
+    let historySessionId = null;
+    let anomalyCheckPendingFor = null;
+    let pendingAnomalyJob = null;
+    let liveAnomalyDedupSet = loadAnomalyDedupSet();
+    let historyAnomalyDedupSet = new Set();
+    let anomalyWorker = null;
     let candles = [];
     let hoverIndex = null;
     let tickerWS = null;
     let tickerReconnectTimer = null;
+    let tickerWsRequestId = 0;
     let klineWS = null;
     let reconnectTimer = null;
+    let klineWsRequestId = 0;
+    let tickerAbortController = null;
+    let candlesAbortController = null;
+    let historyAbortController = null;
+    let replayAbortController = null;
     let lastDrawTime = 0;
     let drawPending = false;
     let chartGeometry = null;
     let lastTickerPrice = null;
     let lastRange = null;
 
+    function mapRestCandle(r) {
+      return {
+        t: r[0],
+        o: Number(r[1]),
+        h: Number(r[2]),
+        l: Number(r[3]),
+        c: Number(r[4]),
+        v: Number(r[5]),
+        closeTime: r[6]
+      };
+    }
+
+    function mapWsCandle(k) {
+      return {
+        t: k.t,
+        o: Number(k.o),
+        h: Number(k.h),
+        l: Number(k.l),
+        c: Number(k.c),
+        v: Number(k.v),
+        closeTime: k.T
+      };
+    }
+
+    function isAbortError(err) {
+      return Boolean(err && err.name === "AbortError");
+    }
+
+    function createAbortControllerFor(prev) {
+      if (prev) prev.abort();
+      return new AbortController();
+    }
+
+    function abortControllerSafely(ctrl) {
+      if (ctrl) ctrl.abort();
+      return null;
+    }
+
+    function cancelPendingLiveRequests() {
+      tickerAbortController = abortControllerSafely(tickerAbortController);
+      candlesAbortController = abortControllerSafely(candlesAbortController);
+    }
+
+    function cancelPendingHistoryRequests() {
+      historyAbortController = abortControllerSafely(historyAbortController);
+      replayAbortController = abortControllerSafely(replayAbortController);
+    }
+
+    function isActiveContext(requestId, pair) {
+      return requestId === currentRequestId && pair === activePair;
+    }
+
+    function isActiveLiveContext(requestId, pair) {
+      return !historyMode && isActiveContext(requestId, pair);
+    }
+
+    function buildWorkerPayload(type, requestId, pair, extra = {}) {
+      return {
+        type,
+        requestId,
+        pair,
+        interval: currentInterval,
+        limit: currentLimit,
+        ...extra
+      };
+    }
+
+    function dispatchToWorker(type, requestId, pair, extra = {}) {
+      if (!isActiveContext(requestId, pair)) return;
+      const payload = buildWorkerPayload(type, requestId, pair, extra);
+      if (typeof window.onMarketDataPayload === "function") {
+        window.onMarketDataPayload(payload);
+      }
+      return payload;
+    }
+
+    function loadAnomalyDedupSet() {
+      try {
+        const raw = localStorage.getItem(ANOMALY_DEDUP_KEY);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed)
+          ? new Set(parsed.filter((k) => typeof k === "string"))
+          : new Set();
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    function hasLiveAlertKey(key) {
+      return liveAnomalyDedupSet.has(key);
+    }
+
+    function markLiveAlertKey(key) {
+      liveAnomalyDedupSet.add(key);
+      try {
+        let arr = Array.from(liveAnomalyDedupSet);
+        if (arr.length > ANOMALY_DEDUP_MAX) {
+          arr = arr.slice(-ANOMALY_DEDUP_MAX);
+          liveAnomalyDedupSet = new Set(arr);
+        }
+        localStorage.setItem(ANOMALY_DEDUP_KEY, JSON.stringify(arr));
+      } catch (_) {}
+    }
+
+    function initAnomalyWorker() {
+      if (typeof Worker !== "function") return null;
+      try {
+        const worker = new Worker("./anomaly-worker.js");
+        worker.addEventListener("message", handleAnomalyWorkerMessage);
+        worker.addEventListener("error", () => {});
+        return worker;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveHistoryDedupSet() {
+      try {
+        sessionStorage.setItem(
+          HISTORY_ANOMALY_DEDUP_KEY,
+          JSON.stringify({
+            sessionId: historySessionId,
+            keys: Array.from(historyAnomalyDedupSet)
+          })
+        );
+      } catch (_) {}
+    }
+
+    function resetHistoryDedupSet() {
+      historyAnomalyDedupSet = new Set();
+      try {
+        sessionStorage.removeItem(HISTORY_ANOMALY_DEDUP_KEY);
+      } catch (_) {}
+    }
+
+    function hasHistoryAlertKey(key) {
+      return historyAnomalyDedupSet.has(key);
+    }
+
+    function markHistoryAlertKey(key) {
+      historyAnomalyDedupSet.add(key);
+      saveHistoryDedupSet();
+    }
+
+    function notifyWorkerSetActive(requestId, pair, sessionId = historyMode ? historySessionId : liveSessionId) {
+      if (!anomalyWorker) return;
+      try {
+        anomalyWorker.postMessage({
+          type: "SET_ACTIVE",
+          requestId,
+          pair,
+          sessionId
+        });
+      } catch (_) {}
+    }
+
+    function clearPendingAnomalyCheck(requestId, pair, sessionId = historyMode ? historySessionId : liveSessionId) {
+      anomalyCheckPendingFor = null;
+      pendingAnomalyJob = null;
+      historyAnomalyInFlight = false;
+      notifyWorkerSetActive(requestId, pair, sessionId);
+    }
+
+    function shouldRunOneShotAnomalyCheck(requestId, pair) {
+      return Boolean(
+        !historyMode &&
+        anomalyCheckPendingFor &&
+        anomalyCheckPendingFor.requestId === requestId &&
+        anomalyCheckPendingFor.pair === pair &&
+        isActiveLiveContext(requestId, pair)
+      );
+    }
+
+    function requestLiveAnomalyCheck(requestId, pair, interval, candleSnapshot) {
+      if (!anomalyWorker || !Array.isArray(candleSnapshot) || !candleSnapshot.length) return;
+      if (!isActiveLiveContext(requestId, pair)) return;
+
+      const snapshotCopy = candleSnapshot.map((c) => ({ ...c }));
+      pendingAnomalyJob = {
+        requestId,
+        pair,
+        interval,
+        sessionId: liveSessionId,
+        candlesByOpenTime: new Map(snapshotCopy.map((c) => [c.t, c]))
+      };
+
+      anomalyWorker.postMessage({
+        requestId,
+        pair,
+        interval,
+        candles: snapshotCopy,
+        mode: "LIVE",
+        sessionId: liveSessionId,
+        cursor: null,
+        config: { ...ANOMALY_CONFIG }
+      });
+    }
+
+    function buildAnomalyAlert(mode, dedupKey, data, latest, rawCandle) {
+      if (!latest || (latest.signal !== "SPIKE_UP" && latest.signal !== "SPIKE_DOWN")) {
+        return null;
+      }
+      if (!Number.isFinite(latest.z_score)) return null;
+
+      const status =
+        rawCandle && Number.isFinite(rawCandle.closeTime) && rawCandle.closeTime >= Date.now()
+          ? "PREVIEW"
+          : "CONFIRMED";
+
+      const rvol = Number.isFinite(latest.rvol) ? Number(latest.rvol) : null;
+      const volMeanPrior = Number.isFinite(latest.vol_mean_prior) ? Number(latest.vol_mean_prior) : null;
+      const rvolMet = Boolean(latest.rvol_qualified === true && rvol !== null && rvol >= ANOMALY_CONFIG.rvolMin);
+      const rvolStatus = rvol === null ? "UNAVAILABLE" : rvolMet ? "HIGH" : "NORMAL";
+
+      const zText = latest.z_score.toFixed(2);
+      const baseMsg =
+        status === "PREVIEW"
+          ? `Berpotensi ${data.pair} ${data.interval} ${latest.signal} (Z=${zText})`
+          : `${data.pair} ${data.interval} ${latest.signal} CONFIRMED (Z=${zText})`;
+      const rvolSuffix = rvolMet ? ` | RVOL=${rvolStatus} (${rvol.toFixed(2)}x)` : "";
+      const message = `${baseMsg}${rvolSuffix}`;
+
+      return {
+        key: dedupKey,
+        mode,
+        requestId: data.requestId,
+        sessionId: data.sessionId,
+        pair: data.pair,
+        interval: data.interval,
+        open_time: latest.open_time,
+        signal: latest.signal,
+        status,
+        z_score: latest.z_score,
+        mu_prior: latest.mu_prior,
+        sd_prior: latest.sd_prior,
+        log_return: latest.log_return,
+        close: latest.close,
+        volume: latest.volume,
+        rvol,
+        vol_mean_prior: volMeanPrior,
+        rvol_status: rvolStatus,
+        rvol_met: rvolMet,
+        history_silent: mode === "LIVE" ? ANOMALY_HISTORY_SILENT : false,
+        message,
+        created_at: Date.now()
+      };
+    }
+
+    function buildLiveAnomalyAlert(data, latest, rawCandle) {
+      if (!latest || (latest.signal !== "SPIKE_UP" && latest.signal !== "SPIKE_DOWN")) {
+        return null;
+      }
+      const status =
+        rawCandle && Number.isFinite(rawCandle.closeTime) && rawCandle.closeTime >= Date.now()
+          ? "PREVIEW"
+          : "CONFIRMED";
+      const dedupKey = `LIVE:${data.pair}:${data.interval}:${latest.open_time}:${latest.signal}:${status}`;
+      return buildAnomalyAlert("LIVE", dedupKey, data, latest, rawCandle);
+    }
+
+    function buildHistoryAnomalyAlert(data, latest, rawCandle) {
+      if (!latest || (latest.signal !== "SPIKE_UP" && latest.signal !== "SPIKE_DOWN")) {
+        return null;
+      }
+      const status =
+        rawCandle && Number.isFinite(rawCandle.closeTime) && rawCandle.closeTime >= Date.now()
+          ? "PREVIEW"
+          : "CONFIRMED";
+      const dedupKey = `HISTORY:${data.sessionId}:${data.interval}:${latest.open_time}:${latest.signal}:${status}`;
+      return buildAnomalyAlert("HISTORY", dedupKey, data, latest, rawCandle);
+    }
+
+    let anomalyAudioCtx = null;
+
+    function getAnomalyAudioContext() {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      if (!anomalyAudioCtx) {
+        anomalyAudioCtx = new AudioCtor();
+      }
+      return anomalyAudioCtx;
+    }
+
+    function unlockAnomalyAudio() {
+      try {
+        const audioCtx = getAnomalyAudioContext();
+        if (audioCtx && audioCtx.state === "suspended") {
+          const resumePromise = audioCtx.resume();
+          if (resumePromise && typeof resumePromise.catch === "function") {
+            resumePromise.catch(() => {});
+          }
+        }
+      } catch (_) {}
+    }
+
+    function playAnomalyNotificationSound(signal) {
+      try {
+        const audioCtx = getAnomalyAudioContext();
+        if (!audioCtx) return;
+
+        const playTone = () => {
+          try {
+            const now = audioCtx.currentTime;
+            const freqs = signal === "SPIKE_DOWN" ? [660, 523.25] : [880, 1046.5];
+            freqs.forEach((freq, idx) => {
+              const start = now + idx * 0.13;
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(freq, start);
+              gain.gain.setValueAtTime(0.0001, start);
+              gain.gain.linearRampToValueAtTime(0.07, start + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.115);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(start);
+              osc.stop(start + 0.12);
+            });
+          } catch (_) {}
+        };
+
+        if (audioCtx.state === "suspended") {
+          const resumePromise = audioCtx.resume();
+          if (resumePromise && typeof resumePromise.then === "function") {
+            resumePromise.then(playTone).catch(() => {});
+          }
+        } else {
+          playTone();
+        }
+      } catch (_) {}
+    }
+
+    function openAnomalyModal(alertObj) {
+      if (!alertObj) return;
+      const statusLabel = alertObj.status === "PREVIEW" ? "PREVIEW" : "CONFIRMED";
+      anomalyModalTitle.textContent = `Anomali Terdeteksi — ${statusLabel}`;
+      anomalyModalMessage.textContent = alertObj.message;
+
+      const accentClass =
+        alertObj.status === "PREVIEW"
+          ? "is-preview"
+          : alertObj.signal === "SPIKE_DOWN"
+            ? "is-down"
+            : "is-up";
+      anomalyModalCard.className = `anomaly-card ${accentClass}`;
+      anomalyModal.hidden = false;
+
+      playAnomalyNotificationSound(alertObj.signal);
+      setTimeout(() => {
+        try {
+          anomalyModalOk.focus();
+        } catch (_) {}
+      }, 0);
+    }
+
+    function closeAnomalyModal() {
+      // Hanya menutup modal tanpa melanjutkan replay secara otomatis
+      anomalyModal.hidden = true;
+    }
+
+    function emitAnomalyAlertObject(alertObj) {
+      window.lastAnomalyAlert = alertObj;
+      window.dispatchEvent(new CustomEvent("anomaly-alert", { detail: alertObj }));
+      if (typeof window.onAnomalyAlert === "function") {
+        window.onAnomalyAlert(alertObj);
+      }
+      console.info("[ANOMALY_ALERT]", JSON.stringify(alertObj));
+      openAnomalyModal(alertObj);
+    }
+
+    function emitLiveAnomalyAlert(alertObj) {
+      if (!alertObj || hasLiveAlertKey(alertObj.key)) return;
+      markLiveAlertKey(alertObj.key);
+      emitAnomalyAlertObject(alertObj);
+    }
+
+    function emitHistoryAnomalyAlert(alertObj) {
+      if (!alertObj || hasHistoryAlertKey(alertObj.key)) return false;
+      markHistoryAlertKey(alertObj.key);
+      emitAnomalyAlertObject(alertObj);
+      return true;
+    }
+
+    function handleAnomalyWorkerMessage(event) {
+      const data = event.data;
+      if (!data || data.type !== "ANOMALY_RESULT") return;
+      const msgMode = String(data.mode || "").toUpperCase();
+
+      if (msgMode === "HISTORY") {
+        if (!historyMode) return;
+        if (!isActiveContext(data.requestId, data.pair)) return;
+        if (data.sessionId !== historySessionId) return;
+        if (data.interval !== currentInterval) return;
+        if (data.cursor !== replayCursor) return;
+
+        historyAnomalyInFlight = false;
+        window.lastAnomalyResult = data;
+
+        const latest = data.latest;
+        const rawCandle = replayCursor >= 0 && replayCursor < historySeries.length
+          ? historySeries[replayCursor]
+          : null;
+
+        if (latest && (latest.signal === "SPIKE_UP" || latest.signal === "SPIKE_DOWN")) {
+          const alertObj = buildHistoryAnomalyAlert(data, latest, rawCandle);
+          if (alertObj && emitHistoryAnomalyAlert(alertObj)) {
+            stopReplayTimer();
+            replayPausedOnAlert = true;
+            historyRunBtn.disabled = false;
+            historyStopBtn.disabled = true;
+            setHistoryStatus("Alert · Klik Run lanjut");
+            return;
+          }
+        }
+
+        if (rawCandle && Number.isFinite(rawCandle.closeTime) && rawCandle.closeTime >= Date.now()) {
+          markHistoryFinished();
+        }
+        return;
+      }
+
+      if (msgMode !== "LIVE") return;
+      if (!isActiveLiveContext(data.requestId, data.pair)) return;
+      if (data.sessionId !== liveSessionId) return;
+      if (
+        !pendingAnomalyJob ||
+        pendingAnomalyJob.requestId !== data.requestId ||
+        pendingAnomalyJob.pair !== data.pair ||
+        pendingAnomalyJob.interval !== data.interval
+      ) {
+        return;
+      }
+
+      const rawCandle = pendingAnomalyJob.candlesByOpenTime.get(
+        data.latest ? data.latest.open_time : null
+      ) || null;
+      pendingAnomalyJob = null;
+
+      window.lastAnomalyResult = data;
+      // history_silent: true -> evaluasi alert hanya dari candle terakhir (tidak spam riwayat lama)
+      const latest = data.latest;
+      if (!latest) return;
+
+      const alertObj = buildLiveAnomalyAlert(data, latest, rawCandle);
+      if (alertObj) {
+        emitLiveAnomalyAlert(alertObj);
+      }
+    }
+
     const REPLAY_INTERVAL_MS = 500;
     let historyMode = false;
     let historySelectedDate = "now";
+    let historySeries = [];
+    let replayCursor = -1;
     let replayTimer = null;
-    let replayQueue = [];
     let replayLoading = false;
     let replayReachedLive = false;
+    let replayPausedOnAlert = false;
+    let replayFinished = false;
+    let historyAnomalyInFlight = false;
     let historyRequestToken = 0;
     let historyStatusTimer = null;
 
@@ -1291,33 +1907,62 @@
     const REST_BASES = ["https://data-api.binance.vision", "https://api.binance.com"];
     const WS_BASE = "wss://data-stream.binance.vision/ws";
 
-    async function fetchBinanceJson(path) {
+    async function fetchBinanceJson(path, options = {}) {
+      const { signal } = options;
+      if (signal && signal.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
       let lastErr;
       for (const base of REST_BASES) {
+        const reqController = new AbortController();
+        const onExternalAbort = () => reqController.abort();
+        if (signal) {
+          signal.addEventListener("abort", onExternalAbort, { once: true });
+        }
         try {
-          const res = await fetch(base + path);
+          const res = await fetch(base + path, { signal: reqController.signal });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return await res.json();
         } catch (err) {
+          if ((signal && signal.aborted) || isAbortError(err)) {
+            throw err;
+          }
           lastErr = err;
+        } finally {
+          if (signal) {
+            signal.removeEventListener("abort", onExternalAbort);
+          }
         }
       }
       throw lastErr || new Error("REST unavailable");
     }
 
-    async function loadInitialTicker(symbol = currentPair.symbol) {
+    async function loadInitialTicker(symbol = activePair, requestId = currentRequestId) {
+      const controller = createAbortControllerFor(tickerAbortController);
+      tickerAbortController = controller;
       try {
-        const d = await fetchBinanceJson(`/api/v3/ticker/24hr?symbol=${symbol}`);
-        if (symbol !== currentPair.symbol) return;
+        const d = await fetchBinanceJson(`/api/v3/ticker/24hr?symbol=${symbol}`, {
+          signal: controller.signal
+        });
+        if (!isActiveContext(requestId, symbol)) return;
         renderTicker(d.lastPrice, d.priceChangePercent, d.highPrice, d.lowPrice, d.volume);
-      } catch (_) {
-        if (symbol === currentPair.symbol && !elDot.classList.contains("live")) {
+        dispatchToWorker("ticker_snapshot", requestId, symbol, {
+          price: Number(d.lastPrice),
+          volume24h: Number(d.volume)
+        });
+      } catch (err) {
+        if (isAbortError(err)) return;
+        if (isActiveContext(requestId, symbol) && !elDot.classList.contains("live")) {
           elStatus.textContent = "Gagal memuat REST";
+        }
+      } finally {
+        if (tickerAbortController === controller) {
+          tickerAbortController = null;
         }
       }
     }
 
-    function connectTickerWS(pair = currentPair) {
+    function disconnectTickerWS() {
       if (tickerReconnectTimer) {
         clearTimeout(tickerReconnectTimer);
         tickerReconnectTimer = null;
@@ -1330,28 +1975,42 @@
         tickerWS.close();
         tickerWS = null;
       }
+    }
 
+    function connectTickerWS(pair = currentPair, requestId = currentRequestId) {
+      disconnectTickerWS();
+
+      const wsSymbol = pair.symbol;
+      tickerWsRequestId = requestId;
       const ws = new WebSocket(`${WS_BASE}/${pair.stream}@ticker`);
       tickerWS = ws;
 
       ws.onopen = () => {
-        if (tickerWS !== ws) return;
+        if (tickerWS !== ws || tickerWsRequestId !== requestId || wsSymbol !== activePair) return;
         elDot.classList.add("live");
         elStatus.textContent = "Live";
       };
 
       ws.onmessage = (event) => {
-        if (tickerWS !== ws) return;
+        if (tickerWS !== ws || tickerWsRequestId !== requestId || wsSymbol !== activePair) return;
         const d = JSON.parse(event.data);
-        if (d.s && d.s !== currentPair.symbol) return;
+        if (d.s && d.s !== activePair) return;
         renderTicker(d.c, d.P, d.h, d.l, d.v);
+        dispatchToWorker("ticker", currentRequestId, activePair, {
+          price: Number(d.c),
+          volume24h: Number(d.v)
+        });
       };
 
       ws.onclose = () => {
-        if (tickerWS !== ws) return;
+        if (tickerWS !== ws || tickerWsRequestId !== requestId || wsSymbol !== activePair) return;
         elDot.classList.remove("live");
         elStatus.textContent = "Reconnecting...";
-        tickerReconnectTimer = setTimeout(() => connectTickerWS(currentPair), 3000);
+        tickerReconnectTimer = setTimeout(() => {
+          if (wsSymbol === activePair && tickerWsRequestId === requestId) {
+            connectTickerWS(currentPair, currentRequestId);
+          }
+        }, 3000);
       };
 
       ws.onerror = () => ws.close();
@@ -1666,24 +2325,40 @@
       drawCandles();
     });
 
-    async function loadCandles(interval, limit, symbol = currentPair.symbol) {
+    async function loadCandles(interval, limit, symbol = activePair, requestId = currentRequestId) {
       const token = historyRequestToken;
+      const controller = createAbortControllerFor(candlesAbortController);
+      candlesAbortController = controller;
       try {
         const rows = await fetchBinanceJson(
-          `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`
+          `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
+          { signal: controller.signal }
         );
-        if (historyMode || token !== historyRequestToken || symbol !== currentPair.symbol || interval !== currentInterval) return;
-        candles = rows.map((r) => ({
-          t: r[0],
-          o: Number(r[1]),
-          h: Number(r[2]),
-          l: Number(r[3]),
-          c: Number(r[4]),
-          closeTime: r[6]
-        }));
+        if (
+          !isActiveLiveContext(requestId, symbol) ||
+          token !== historyRequestToken ||
+          interval !== currentInterval
+        ) {
+          return;
+        }
+        const nextCandles = rows.map(mapRestCandle);
+        candles = nextCandles;
         hoverIndex = null;
+        dispatchToWorker("candles_snapshot", requestId, symbol, {
+          candles: nextCandles.map((c) => ({ ...c }))
+        });
+        if (shouldRunOneShotAnomalyCheck(requestId, symbol)) {
+          anomalyCheckPendingFor = null;
+          requestLiveAnomalyCheck(requestId, symbol, interval, nextCandles);
+        }
         drawCandles();
-      } catch (_) {}
+      } catch (err) {
+        if (isAbortError(err)) return;
+      } finally {
+        if (candlesAbortController === controller) {
+          candlesAbortController = null;
+        }
+      }
     }
 
     function disconnectKlineWS() {
@@ -1700,41 +2375,43 @@
       }
     }
 
-    function connectKlineWS(interval, limit, pair = currentPair) {
+    function connectKlineWS(interval, limit, pair = currentPair, requestId = currentRequestId) {
       disconnectKlineWS();
       if (historyMode) return;
 
+      const wsSymbol = pair.symbol;
+      klineWsRequestId = requestId;
       const ws = new WebSocket(`${WS_BASE}/${pair.stream}@kline_${interval}`);
       klineWS = ws;
 
       ws.onmessage = (event) => {
-        if (klineWS !== ws || historyMode) return;
+        if (klineWS !== ws || historyMode || klineWsRequestId !== requestId || wsSymbol !== activePair) return;
         const msg = JSON.parse(event.data);
         const k = msg.k;
-        if (!k || k.i !== currentInterval || (msg.s && msg.s !== currentPair.symbol)) return;
+        if (!k || k.i !== currentInterval || (msg.s && msg.s !== activePair)) return;
 
-        const item = {
-          t: k.t,
-          o: Number(k.o),
-          h: Number(k.h),
-          l: Number(k.l),
-          c: Number(k.c),
-          closeTime: k.T
-        };
-
+        const item = mapWsCandle(k);
         const lastIdx = candles.length - 1;
         if (lastIdx >= 0 && candles[lastIdx].t === item.t) {
-          candles[lastIdx] = item;
+          candles = [...candles.slice(0, lastIdx), item];
         } else {
-          candles.push(item);
-          if (candles.length > currentLimit) candles.shift();
+          const nextCandles = [...candles, item];
+          candles = nextCandles.length > currentLimit ? nextCandles.slice(-currentLimit) : nextCandles;
         }
+        dispatchToWorker("kline", currentRequestId, activePair, {
+          candle: { ...item },
+          candles: candles.map((c) => ({ ...c }))
+        });
         scheduleDraw();
       };
 
       ws.onclose = () => {
-        if (klineWS !== ws || historyMode) return;
-        reconnectTimer = setTimeout(() => connectKlineWS(currentInterval, currentLimit, currentPair), 3000);
+        if (klineWS !== ws || historyMode || klineWsRequestId !== requestId || wsSymbol !== activePair) return;
+        reconnectTimer = setTimeout(() => {
+          if (!historyMode && wsSymbol === activePair && klineWsRequestId === requestId) {
+            connectKlineWS(currentInterval, currentLimit, currentPair, currentRequestId);
+          }
+        }, 3000);
       };
 
       ws.onerror = () => ws.close();
@@ -1776,25 +2453,91 @@
       }
     }
 
-    function enterLiveMode(statusMsg = "") {
-      historyRequestToken++;
+    function getVisibleHistoryWindow() {
+      if (replayCursor < 0 || !historySeries.length) return [];
+      const end = Math.min(replayCursor + 1, historySeries.length);
+      const start = Math.max(0, end - currentLimit);
+      return historySeries.slice(start, end);
+    }
+
+    function resetHistorySessionState(requestId, pair) {
       stopReplayTimer();
-      replayQueue = [];
+      cancelPendingHistoryRequests();
+      historySessionId = `hist-${++historySessionSeq}-${Date.now()}`;
+      historySeries = [];
+      replayCursor = -1;
       replayLoading = false;
       replayReachedLive = false;
+      replayPausedOnAlert = false;
+      replayFinished = false;
+      historyAnomalyInFlight = false;
+      resetHistoryDedupSet();
+      clearPendingAnomalyCheck(requestId, pair, historySessionId);
+    }
+
+    function markHistoryFinished() {
+      stopReplayTimer();
+      replayFinished = true;
+      replayPausedOnAlert = false;
+      historyAnomalyInFlight = false;
+      historyRunBtn.disabled = true;
+      historyStopBtn.disabled = true;
+      setHistoryStatus("FINISHED");
+    }
+
+    function requestHistoryAnomalyCheck(requestId, pair, interval, cursorIdx) {
+      if (!anomalyWorker || !historyMode || cursorIdx < 0 || cursorIdx >= historySeries.length) {
+        return false;
+      }
+      if (!isActiveContext(requestId, pair)) return false;
+
+      const sliceCopy = historySeries.slice(0, cursorIdx + 1).map((c) => ({ ...c }));
+      historyAnomalyInFlight = true;
+      anomalyWorker.postMessage({
+        requestId,
+        pair,
+        interval,
+        candles: sliceCopy,
+        mode: "HISTORY",
+        sessionId: historySessionId,
+        cursor: cursorIdx,
+        config: {
+          ...ANOMALY_CONFIG,
+          history_silent: false
+        }
+      });
+      return true;
+    }
+
+    function enterLiveMode(statusMsg = "") {
+      const requestId = ++currentRequestId;
+      historyRequestToken++;
+      stopReplayTimer();
+      candlesAbortController = abortControllerSafely(candlesAbortController);
+      cancelPendingHistoryRequests();
+      historySeries = [];
+      replayCursor = -1;
+      replayLoading = false;
+      replayReachedLive = false;
+      replayPausedOnAlert = false;
+      replayFinished = false;
+      historyAnomalyInFlight = false;
+      historySessionId = null;
+      resetHistoryDedupSet();
       historyMode = false;
       historySelectedDate = "now";
       historyDateInput.value = "";
       historyNowBtn.classList.add("active");
       historyRunBtn.disabled = true;
       historyStopBtn.disabled = true;
+      clearPendingAnomalyCheck(requestId, activePair, liveSessionId);
       setHistoryStatus(statusMsg, statusMsg ? 3000 : 0);
 
-      loadCandles(currentInterval, currentLimit, currentPair.symbol);
-      connectKlineWS(currentInterval, currentLimit, currentPair);
+      loadCandles(currentInterval, currentLimit, activePair, requestId);
+      connectKlineWS(currentInterval, currentLimit, currentPair, requestId);
     }
 
-    async function enterHistoryDate(dateStr) {
+    async function enterHistoryDate(dateStr, providedRequestId = null) {
       if (!dateStr || dateStr === "now") {
         enterLiveMode();
         return;
@@ -1807,148 +2550,178 @@
         return;
       }
 
+      const requestId = typeof providedRequestId === "number" ? providedRequestId : ++currentRequestId;
+      const reqSymbol = activePair;
       const token = ++historyRequestToken;
-      stopReplayTimer();
-      replayQueue = [];
-      replayLoading = false;
-      replayReachedLive = false;
+      candlesAbortController = abortControllerSafely(candlesAbortController);
       historyMode = true;
       historySelectedDate = dateStr;
       historyDateInput.value = dateStr;
       historyNowBtn.classList.remove("active");
       historyRunBtn.disabled = true;
       historyStopBtn.disabled = true;
+      resetHistorySessionState(requestId, reqSymbol);
       disconnectKlineWS();
       setHistoryStatus("Memuat...");
 
+      const controller = createAbortControllerFor(historyAbortController);
+      historyAbortController = controller;
       try {
         const rows = await fetchBinanceJson(
-          `/api/v3/klines?symbol=${currentPair.symbol}&interval=${currentInterval}&limit=${currentLimit}&endTime=${endTime}`
+          `/api/v3/klines?symbol=${reqSymbol}&interval=${currentInterval}&limit=${currentLimit}&endTime=${endTime}`,
+          { signal: controller.signal }
         );
-        if (token !== historyRequestToken) return;
-        candles = rows.map((r) => ({
-          t: r[0],
-          o: Number(r[1]),
-          h: Number(r[2]),
-          l: Number(r[3]),
-          c: Number(r[4]),
-          closeTime: r[6]
-        }));
+        if (token !== historyRequestToken || !isActiveContext(requestId, reqSymbol)) return;
+        historySeries = rows.map(mapRestCandle);
+        replayCursor = historySeries.length - 1;
+        candles = getVisibleHistoryWindow();
         hoverIndex = null;
+        dispatchToWorker("candles_snapshot", requestId, reqSymbol, {
+          candles: candles.map((c) => ({ ...c })),
+          historyMode: true
+        });
         drawCandles();
 
-        const lastCandle = candles[candles.length - 1];
-        if (!lastCandle || lastCandle.closeTime >= Date.now()) {
+        const lastCandle = replayCursor >= 0 ? historySeries[replayCursor] : null;
+        if (!lastCandle) {
           historyRunBtn.disabled = true;
-          setHistoryStatus("Sudah di candle terbaru");
+          setHistoryStatus("Data kosong");
+        } else if (lastCandle.closeTime >= Date.now()) {
+          replayReachedLive = true;
+          markHistoryFinished();
         } else {
           historyRunBtn.disabled = false;
           setHistoryStatus("Mode History");
         }
-      } catch (_) {
-        if (token === historyRequestToken) {
+      } catch (err) {
+        if (isAbortError(err)) return;
+        if (token === historyRequestToken && isActiveContext(requestId, reqSymbol)) {
           setHistoryStatus("Gagal memuat history");
+        }
+      } finally {
+        if (historyAbortController === controller) {
+          historyAbortController = null;
         }
       }
     }
 
-    async function fetchReplayBatch(token) {
-      if (replayLoading || replayReachedLive || token !== historyRequestToken) return;
-      const lastT = replayQueue.length
-        ? replayQueue[replayQueue.length - 1].t
-        : candles.length
-          ? candles[candles.length - 1].t
-          : 0;
+    async function fetchReplayBatch(token, requestId = currentRequestId, reqSymbol = activePair) {
+      if (replayLoading || replayReachedLive || token !== historyRequestToken || !isActiveContext(requestId, reqSymbol)) return;
+      const lastT = historySeries.length ? historySeries[historySeries.length - 1].t : 0;
       if (!lastT) return;
 
       replayLoading = true;
+      const controller = createAbortControllerFor(replayAbortController);
+      replayAbortController = controller;
       try {
         const rows = await fetchBinanceJson(
-          `/api/v3/klines?symbol=${currentPair.symbol}&interval=${currentInterval}&startTime=${lastT + 1}&limit=500`
+          `/api/v3/klines?symbol=${reqSymbol}&interval=${currentInterval}&startTime=${lastT + 1}&limit=500`,
+          { signal: controller.signal }
         );
-        if (token !== historyRequestToken) return;
+        if (token !== historyRequestToken || !isActiveContext(requestId, reqSymbol)) return;
         const mapped = rows
-          .map((r) => ({
-            t: r[0],
-            o: Number(r[1]),
-            h: Number(r[2]),
-            l: Number(r[3]),
-            c: Number(r[4]),
-            closeTime: r[6]
-          }))
+          .map(mapRestCandle)
           .filter((item) => item.t > lastT);
 
-        replayQueue.push(...mapped);
+        if (mapped.length) {
+          historySeries = [...historySeries, ...mapped];
+        }
         const lastFetched = mapped[mapped.length - 1];
         if (!mapped.length || mapped.length < 500 || (lastFetched && lastFetched.closeTime >= Date.now())) {
           replayReachedLive = true;
         }
-      } catch (_) {
-        if (token === historyRequestToken) {
+      } catch (err) {
+        if (isAbortError(err)) return;
+        if (token === historyRequestToken && isActiveContext(requestId, reqSymbol)) {
           stopReplayTimer();
           historyRunBtn.disabled = false;
           historyStopBtn.disabled = true;
           setHistoryStatus("Gagal memuat data replay");
         }
       } finally {
+        if (replayAbortController === controller) {
+          replayAbortController = null;
+        }
         if (token === historyRequestToken) replayLoading = false;
       }
     }
 
+    async function advanceReplayStep(token, requestId, reqSymbol) {
+      if (token !== historyRequestToken || !historyMode || !isActiveContext(requestId, reqSymbol)) {
+        stopReplayTimer();
+        return;
+      }
+      if (historyAnomalyInFlight) return;
+
+      const nextCursor = replayCursor + 1;
+      if (nextCursor >= historySeries.length) {
+        if (replayReachedLive) {
+          markHistoryFinished();
+        } else if (!replayLoading) {
+          await fetchReplayBatch(token, requestId, reqSymbol);
+        }
+        return;
+      }
+
+      replayCursor = nextCursor;
+      candles = getVisibleHistoryWindow();
+      hoverIndex = null;
+      dispatchToWorker("replay_kline", requestId, reqSymbol, {
+        candle: { ...historySeries[replayCursor] },
+        candles: historySeries.slice(0, replayCursor + 1).map((c) => ({ ...c })),
+        cursor: replayCursor
+      });
+      drawCandles();
+
+      const remaining = historySeries.length - 1 - replayCursor;
+      if (remaining < 25 && !replayReachedLive && !replayLoading) {
+        fetchReplayBatch(token, requestId, reqSymbol);
+      }
+
+      requestHistoryAnomalyCheck(requestId, reqSymbol, currentInterval, replayCursor);
+    }
+
     async function startReplay() {
-      if (!historyMode || replayTimer || !candles.length) return;
+      if (!historyMode || replayTimer || replayFinished || !historySeries.length) return;
       const token = historyRequestToken;
+      const requestId = currentRequestId;
+      const reqSymbol = activePair;
       historyRunBtn.disabled = true;
       historyStopBtn.disabled = false;
       setHistoryStatus("Memuat replay...");
 
-      if (!replayQueue.length && !replayReachedLive) {
-        await fetchReplayBatch(token);
+      if (replayCursor + 1 >= historySeries.length && !replayReachedLive) {
+        await fetchReplayBatch(token, requestId, reqSymbol);
       }
-      if (token !== historyRequestToken || !historyMode) return;
-      if (!replayQueue.length && replayReachedLive) {
-        enterLiveMode("Selesai · Kembali Live");
+      if (token !== historyRequestToken || !historyMode || !isActiveContext(requestId, reqSymbol)) return;
+
+      if (replayCursor + 1 >= historySeries.length && replayReachedLive) {
+        markHistoryFinished();
         return;
       }
 
-      setHistoryStatus("Replay (500ms)...");
+      if (replayPausedOnAlert) {
+        replayPausedOnAlert = false;
+        setHistoryStatus("Replay (500ms)...");
+        await advanceReplayStep(token, requestId, reqSymbol);
+        if (token !== historyRequestToken || !historyMode || replayPausedOnAlert || replayFinished) {
+          return;
+        }
+      } else {
+        setHistoryStatus("Replay (500ms)...");
+      }
+
       replayTimer = setInterval(() => {
-        if (token !== historyRequestToken || !historyMode) {
-          stopReplayTimer();
-          return;
-        }
-        if (!replayQueue.length) {
-          if (replayReachedLive) {
-            enterLiveMode("Selesai · Kembali Live");
-          } else if (!replayLoading) {
-            fetchReplayBatch(token);
-          }
-          return;
-        }
-
-        const next = replayQueue.shift();
-        candles.push(next);
-        while (candles.length > currentLimit) candles.shift();
-        hoverIndex = null;
-        drawCandles();
-
-        if (next.closeTime >= Date.now()) {
-          enterLiveMode("Selesai · Kembali Live");
-          return;
-        }
-
-        if (replayQueue.length < 25 && !replayReachedLive && !replayLoading) {
-          fetchReplayBatch(token);
-        }
+        advanceReplayStep(token, requestId, reqSymbol);
       }, REPLAY_INTERVAL_MS);
     }
 
     function stopReplay() {
       stopReplayTimer();
       if (!historyMode) return;
-      historyRunBtn.disabled = !candles.length;
+      historyRunBtn.disabled = replayFinished || !historySeries.length;
       historyStopBtn.disabled = true;
-      setHistoryStatus("Berhenti");
+      setHistoryStatus(replayFinished ? "FINISHED" : "Berhenti");
     }
 
     historyDateInput.addEventListener("change", () => {
@@ -1960,10 +2733,17 @@
 
     function selectPair(symbol) {
       const nextPair = PAIRS[symbol];
-      if (!nextPair || nextPair.symbol === currentPair.symbol) return;
+      if (!nextPair || nextPair.symbol === activePair) return;
 
+      const requestId = ++currentRequestId;
       currentPair = nextPair;
+      activePair = nextPair.symbol;
       pairSelect.value = symbol;
+
+      cancelPendingLiveRequests();
+      cancelPendingHistoryRequests();
+      disconnectTickerWS();
+      disconnectKlineWS();
 
       elPair.textContent = currentPair.label;
       elVolLabel.textContent = `Vol (${currentPair.base})`;
@@ -1990,13 +2770,17 @@
       drawCandles();
       updateInspectBar(null);
 
-      loadInitialTicker(currentPair.symbol);
-      connectTickerWS(currentPair);
+      loadInitialTicker(activePair, requestId);
+      connectTickerWS(currentPair, requestId);
       if (historyMode) {
-        enterHistoryDate(historySelectedDate);
+        clearPendingAnomalyCheck(requestId, activePair);
+        enterHistoryDate(historySelectedDate, requestId);
       } else {
-        loadCandles(currentInterval, currentLimit, currentPair.symbol);
-        connectKlineWS(currentInterval, currentLimit, currentPair);
+        pendingAnomalyJob = null;
+        anomalyCheckPendingFor = { requestId, pair: activePair };
+        notifyWorkerSetActive(requestId, activePair);
+        loadCandles(currentInterval, currentLimit, activePair, requestId);
+        connectKlineWS(currentInterval, currentLimit, currentPair, requestId);
       }
     }
 
@@ -2012,14 +2796,18 @@
       chartTitle.textContent = formatRangeLabel(currentInterval, currentLimit);
       tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
 
+      const requestId = ++currentRequestId;
+      // Perubahan interval (termasuk 4h) / limit WAJIB mengabaikan kalkulasi Z-Score/RVOL & alert
+      clearPendingAnomalyCheck(requestId, activePair);
+
       if (historyMode) {
-        enterHistoryDate(historySelectedDate);
+        enterHistoryDate(historySelectedDate, requestId);
         return;
       }
 
-      loadCandles(currentInterval, currentLimit);
+      loadCandles(currentInterval, currentLimit, activePair, requestId);
       if (intervalChanged) {
-        connectKlineWS(currentInterval, currentLimit);
+        connectKlineWS(currentInterval, currentLimit, currentPair, requestId);
       }
     }
 
@@ -2061,7 +2849,18 @@
       renderLevelsList();
       drawCandles();
     });
+    anomalyModalOk.addEventListener("click", closeAnomalyModal);
+    window.addEventListener("pointerdown", unlockAnomalyAudio, { once: true, capture: true, passive: true });
+    window.addEventListener("click", unlockAnomalyAudio, { once: true, capture: true, passive: true });
+
     document.addEventListener("keydown", (e) => {
+      if (!anomalyModal.hidden) {
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          closeAnomalyModal();
+        }
+        return;
+      }
       if (e.key === "Escape" && !levelsModal.hidden) setLevelsOpen(false);
     });
 
@@ -2133,10 +2932,14 @@
     }
 
     initHistoryDatePicker();
-    loadInitialTicker();
-    connectTickerWS();
-    loadCandles(currentInterval, currentLimit).then(resizeCanvas);
-    connectKlineWS(currentInterval, currentLimit);
+    anomalyWorker = initAnomalyWorker();
+    const initialRequestId = ++currentRequestId;
+    activePair = currentPair.symbol;
+    anomalyCheckPendingFor = { requestId: initialRequestId, pair: activePair };
+    loadInitialTicker(activePair, initialRequestId);
+    connectTickerWS(currentPair, initialRequestId);
+    loadCandles(currentInterval, currentLimit, activePair, initialRequestId).then(resizeCanvas);
+    connectKlineWS(currentInterval, currentLimit, currentPair, initialRequestId);
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
