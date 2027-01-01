@@ -526,6 +526,15 @@
       white-space: nowrap;
     }
 
+    .internal-note {
+      font-size: clamp(1.15rem, 1.6vw, 1.5rem);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      margin-top: -6px;
+      margin-bottom: 12px;
+    }
+
     .brand-name {
       color: #ffffff;
       font-size: clamp(0.95rem, 1.25vw, 1.15rem);
@@ -905,6 +914,12 @@
         font-size: 0.98rem;
       }
 
+      .internal-note {
+        font-size: 0.98rem;
+        margin-top: -2px;
+        margin-bottom: 4px;
+      }
+
       .brand-name {
         font-size: 0.8rem;
       }
@@ -1075,6 +1090,7 @@
           <div class="brand-name">©AminZ</div>
           <div class="status"><span id="dot" class="dot"></span><span id="statusText">Menghubungkan...</span></div>
         </div>
+        <div class="internal-note">UNTUK KALANGAN SENDIRI</div>
 
         <div id="price" class="price">--</div>
         <div id="change" class="change">--</div>
@@ -1653,7 +1669,6 @@
     }
 
     function closeAnomalyModal() {
-      // Hanya menutup modal tanpa melanjutkan replay secara otomatis
       anomalyModal.hidden = true;
     }
 
@@ -1736,7 +1751,6 @@
       pendingAnomalyJob = null;
 
       window.lastAnomalyResult = data;
-      // history_silent: true -> evaluasi alert hanya dari candle terakhir (tidak spam riwayat lama)
       const latest = data.latest;
       if (!latest) return;
 
@@ -2797,7 +2811,6 @@
       tfInfo.textContent = `Interval: ${currentInterval} (${currentLimit} candle)`;
 
       const requestId = ++currentRequestId;
-      // Perubahan interval (termasuk 4h) / limit WAJIB mengabaikan kalkulasi Z-Score/RVOL & alert
       clearPendingAnomalyCheck(requestId, activePair);
 
       if (historyMode) {
