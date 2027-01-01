@@ -1232,11 +1232,11 @@
       <div class="anomaly-body">
         <div id="anomalyModalMessage"></div>
         <div id="anomalyTradeBox" class="anomaly-trade-box" hidden>
+          <div id="anomalyTradeContext" class="anomaly-trade-context"></div>
           <div class="anomaly-trade-head">
             <span id="anomalyTradeSide">Saran Trade</span>
             <span id="anomalyTradeRR">RR 1:2</span>
           </div>
-          <div id="anomalyTradeContext" class="anomaly-trade-context"></div>
           <div class="anomaly-trade-grid">
             <div class="anomaly-trade-item">
               <div class="anomaly-trade-label">Open Posisi</div>
@@ -1803,7 +1803,7 @@
     function openAnomalyModal(alertObj) {
       if (!alertObj) return;
       const statusLabel = alertObj.status === "PREVIEW" ? "PREVIEW" : "CONFIRMED";
-      anomalyModalTitle.textContent = `Anomali Terdeteksi — ${statusLabel}`;
+      anomalyModalTitle.textContent = `.:: AminZ ::. Anomali Terdeteksi — ${statusLabel}`;
       anomalyModalMessage.textContent = alertObj.message;
       anomalyTradeContext.textContent = formatAnomalyContextLabel(alertObj);
 
