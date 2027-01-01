@@ -763,10 +763,17 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 4px;
       font-size: 0.84rem;
       font-weight: 700;
       color: #93c5fd;
+    }
+
+    .anomaly-trade-context {
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #e5e7eb;
     }
 
     .anomaly-trade-grid {
@@ -1229,6 +1236,7 @@
             <span id="anomalyTradeSide">Saran Trade</span>
             <span id="anomalyTradeRR">RR 1:2</span>
           </div>
+          <div id="anomalyTradeContext" class="anomaly-trade-context"></div>
           <div class="anomaly-trade-grid">
             <div class="anomaly-trade-item">
               <div class="anomaly-trade-label">Open Posisi</div>
@@ -1277,6 +1285,7 @@
     const anomalyTradeBox = document.getElementById("anomalyTradeBox");
     const anomalyTradeSide = document.getElementById("anomalyTradeSide");
     const anomalyTradeRR = document.getElementById("anomalyTradeRR");
+    const anomalyTradeContext = document.getElementById("anomalyTradeContext");
     const anomalyTradeOpen = document.getElementById("anomalyTradeOpen");
     const anomalyTradeTp = document.getElementById("anomalyTradeTp");
     const anomalyTradeTpPct = document.getElementById("anomalyTradeTpPct");
@@ -1745,6 +1754,24 @@
       } catch (_) {}
     }
 
+    function formatAnomalyDate(ms) {
+      const targetMs = Number.isFinite(Number(ms)) ? Number(ms) : Date.now();
+      return new Date(targetMs).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      });
+    }
+
+    function formatAnomalyContextLabel(alertObj) {
+      const mode = String(alertObj?.mode || (historyMode ? "HISTORY" : "LIVE")).toUpperCase();
+      const dateText = formatAnomalyDate(alertObj?.open_time ?? alertObj?.created_at);
+      if (mode === "HISTORY") {
+        return `Backtest Tanggal ${dateText}`;
+      }
+      return `Live Tanggal ${dateText}`;
+    }
+
     function computeTradeSuggestion(alertObj) {
       const candidates = [
         Number(alertObj?.close),
@@ -1768,7 +1795,8 @@
         sl,
         tpPct: isLong ? `+${(rewardPct * 100).toFixed(1)}%` : `-${(rewardPct * 100).toFixed(1)}%`,
         slPct: isLong ? `-${(riskPct * 100).toFixed(1)}%` : `+${(riskPct * 100).toFixed(1)}%`,
-        riskPctLabel: `${(riskPct * 100).toFixed(1)}%`
+        riskPctLabel: `${(riskPct * 100).toFixed(1)}%`,
+        rewardPctLabel: `${(rewardPct * 100).toFixed(1)}%`
       };
     }
 
@@ -1777,6 +1805,7 @@
       const statusLabel = alertObj.status === "PREVIEW" ? "PREVIEW" : "CONFIRMED";
       anomalyModalTitle.textContent = `Anomali Terdeteksi — ${statusLabel}`;
       anomalyModalMessage.textContent = alertObj.message;
+      anomalyTradeContext.textContent = formatAnomalyContextLabel(alertObj);
 
       const suggestion = computeTradeSuggestion(alertObj);
       if (suggestion) {
@@ -1787,7 +1816,7 @@
         anomalyTradeTpPct.textContent = `${suggestion.tpPct} dari Open`;
         anomalyTradeSl.textContent = `$${fmtPrice(suggestion.sl)}`;
         anomalyTradeSlPct.textContent = `${suggestion.slPct} dari Open`;
-        anomalyTradeNote.textContent = `Estimasi risiko ${suggestion.riskPctLabel} (1R) → target ${suggestion.riskPctLabel * TRADE_RR_RATIO} (2R) berbasis harga referensi USDT.`;
+        anomalyTradeNote.textContent = `Estimasi risiko ${suggestion.riskPctLabel} (1R) → target ${suggestion.rewardPctLabel} (2R) berbasis harga referensi USDT - Do Your Own Research (DYOR)!!!`;
         anomalyTradeBox.hidden = false;
       } else {
         anomalyTradeBox.hidden = true;
